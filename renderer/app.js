@@ -1019,7 +1019,11 @@ function focusEl(el) {
   state.focusEl = el;
   el.classList.add('is-focus');
   el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
-  if (el.classList.contains('card')) setFocus(el.dataset.id, { silent: true });
+  if (el.classList.contains('card')) {
+    setFocus(el.dataset.id, { silent: true });
+    const g = state.games.find((x) => x.id === el.dataset.id);
+    if (g) applyShelfBackdrop(g);
+  }
 }
 
 function moveSpatial(dir) {
@@ -2356,6 +2360,10 @@ function bindUi() {
 
   $('home').addEventListener('mouseover', (e) => {
     const card = e.target.closest('.card');
+    if (card && card.dataset.id) {
+      const hovered = state.games.find((x) => x.id === card.dataset.id);
+      if (hovered) applyShelfBackdrop(hovered);
+    }
     if (card && card.dataset.id !== state.focusedId) {
       setFocus(card.dataset.id, { silent: true });
       state.focusEl = card;
