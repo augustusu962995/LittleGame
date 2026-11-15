@@ -67,18 +67,20 @@ function apiPost(p, fields, timeout) {
   const raw = curl(extra, timeout || 120);
   try { return JSON.parse(raw); } catch { return { _raw: raw }; }
 }
-/** 含中文的请求必须走 JSON 文件：Windows 命令行把 -F 的中文按 ANSI 传，Gitee 会报 invalid byte sequence in UTF-8 */
-function apiPostJson(p, obj, timeout) {
+/** 请求体走 UTF-8 JSON 文件：Windows 命令行把 -F 的中文按 ANSI 传，Gitee 会报 invalid byte sequence in UTF-8 */
+function apiJson(method, p, obj, timeout) {
   const f = path.join(OUT_DIR, '_api-payload.json');
   fs.mkdirSync(OUT_DIR, { recursive: true });
   fs.writeFileSync(f, JSON.stringify(obj), 'utf8'); // node 写的是纯 UTF-8 字节
   const sep = p.includes('?') ? '&' : '?';
-  const raw = curl(['-X', 'POST',
+  const raw = curl(['-X', method,
     '-H', 'Content-Type: application/json; charset=utf-8',
     '--data-binary', '@' + f.replace(/\\/g, '/'),
     `${API}${p}${sep}access_token=${encodeURIComponent(TOKEN)}`], timeout || 120);
   try { return JSON.parse(raw); } catch { return { _raw: raw }; }
 }
+function apiPostJson(p, obj, timeout) { return apiJson('POST', p, obj, timeout); }
+function apiPatchJson(p, obj, timeout) { return apiJson('PATCH', p, obj, timeout); }
 function apiPostFile(p, filePath, fieldName, timeout) {
   // curl -F 在 Windows 上用正斜杠最稳，反斜杠会被当成转义
   const f = filePath.replace(/\\/g, '/');
@@ -98,13 +100,11 @@ function ensureRepo() {
   log(`▶ Gitee 账号 ${owner} / ${repo}`);
 
   const repoPath = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
-  const exists = apiGet(repoPath);
+  let exists = apiGet(repoPath);
   if (!exists || exists.message) {
     log('  仓库不存在，自动创建公开仓库…');
-    // 只传最少参数：Gitee 对中文 description / 部分布尔字段会返回 500
-    const created = apiPost('/user/repos', {
-      access_token: TOKEN, name: repo, private: 'false'
-    }, 60);
+    // 用 JSON 布尔 private:false；Gitee 不带这个参数时默认建私有库，匿名会 403
+    const created = apiPostJson('/user/repos', { name: repo, private: false }, 60);
     if (!created || !created.id) {
       // Gitee 偶尔创建成功却返回 500，回读一次再判定
       const again = apiGet(repoPath);
@@ -113,6 +113,15 @@ function ensureRepo() {
     } else {
       log('  已创建 ' + created.full_name);
     }
+    exists = apiGet(repoPath);
+  }
+  // 私有仓库会导致官网「无需登录下载」和客户端自动更新全部失效，必须兜底
+  if (exists && exists.private) {
+    log('  仓库是私有的，改成公开…');
+    apiPatchJson(repoPath, { name: repo, private: false }, 60);
+    const after = apiGet(repoPath);
+    if (!after || after.private) die('改为公开失败，请到 Gitee 仓库「设置 → 仓库设置」手动设为公开');
+    log('  已设为公开 ✓');
   }
   return { owner, repo };
 }
@@ -278,9 +287,12 @@ function publishRelease(owner, repo, info, notes) {
     const hit = byName.get(u.name) || u.asset;
     u.url = assetUrl(hit, owner, repo, tag);
   }
+  // Gitee 的 /releases/latest 和 /releases/tag/xxx 会 302 跳到「源码归档 zip」，
+  // 只有 /releases 列表页才展示分卷附件，所以官网与清单统一指向它。
+  const releasePage = `https://gitee.com/${owner}/${repo}/releases`;
   return {
-    page: `https://gitee.com/${owner}/${repo}/releases/tag/${tag}`,
-    latest: `https://gitee.com/${owner}/${repo}/releases/latest`,
+    page: releasePage,
+    latest: releasePage,
     uploaded
   };
 }
@@ -322,7 +334,7 @@ function writeManifest(info, rel, owner, repo) {
   let s = fs.readFileSync(html, 'utf8');
   s = s.replace(/点游 v\d+\.\d+\.\d+ · Windows 64 位/, `点游 v${version} · Windows 64 位`);
   s = s.replace(/https:\/\/gitee\.com\/__OWNER__\/__REPO__\/releases\/latest/g, rel.latest);
-  s = s.replace(/https:\/\/gitee\.com\/[^"']*\/releases\/(?:latest|tag\/v[\d.]+)/g, rel.latest);
+  s = s.replace(/https:\/\/gitee\.com\/[^"']*\/releases\/(?:latest|tag\/v[\d.]+|v[\d.]+)/g, rel.latest);
   s = s.replace(/https:\/\/[a-z0-9.-]+\.cos\.[a-z0-9-]+\.myqcloud\.com\/dianyou-[\d.]+-win64\.zip/g, rel.latest);
   fs.writeFileSync(html, s, 'utf8');
   log('  官网下载按钮 → ' + rel.latest);
@@ -371,7 +383,7 @@ async function main() {
   if (dry) {
     log('\n[dry] 将要：');
     log('  1. 创建 Release v' + version + '，上传 ' + (info.count + 2) + ' 个附件');
-    log('  2. 官网按钮 → https://gitee.com/' + owner + '/' + repo + '/releases/latest');
+    log('  2. 官网按钮 → https://gitee.com/' + owner + '/' + repo + '/releases');
     log('  3. 写 update.json（parts ' + info.count + ' 卷）+ 推源码');
     return;
   }
@@ -395,7 +407,7 @@ async function main() {
   log('  下载页：' + rel.latest);
   log('  更新清单（客户端读）：https://gitee.com/' + owner + '/' + repo + '/raw/' + branch + '/update.json');
   log('  分卷：' + parts.map((p) => (p.size / 1048576).toFixed(0) + 'MB').join(' + '));
-  log('\n  记得把官网重新发布一次（按钮已固定指向 releases/latest，以后不用再改）。');
+  log('\n  记得把官网重新发布一次（按钮已固定指向 /releases 列表页，以后不用再改）。');
 }
 
 main().catch((err) => die(err && err.message ? err.message : String(err)));
