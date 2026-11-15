@@ -67,6 +67,18 @@ function apiPost(p, fields, timeout) {
   const raw = curl(extra, timeout || 120);
   try { return JSON.parse(raw); } catch { return { _raw: raw }; }
 }
+/** 含中文的请求必须走 JSON 文件：Windows 命令行把 -F 的中文按 ANSI 传，Gitee 会报 invalid byte sequence in UTF-8 */
+function apiPostJson(p, obj, timeout) {
+  const f = path.join(OUT_DIR, '_api-payload.json');
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  fs.writeFileSync(f, JSON.stringify(obj), 'utf8'); // node 写的是纯 UTF-8 字节
+  const sep = p.includes('?') ? '&' : '?';
+  const raw = curl(['-X', 'POST',
+    '-H', 'Content-Type: application/json; charset=utf-8',
+    '--data-binary', '@' + f.replace(/\\/g, '/'),
+    `${API}${p}${sep}access_token=${encodeURIComponent(TOKEN)}`], timeout || 120);
+  try { return JSON.parse(raw); } catch { return { _raw: raw }; }
+}
 function apiPostFile(p, filePath, fieldName, timeout) {
   // curl -F 在 Windows 上用正斜杠最稳，反斜杠会被当成转义
   const f = filePath.replace(/\\/g, '/');
@@ -232,9 +244,9 @@ function publishRelease(owner, repo, info, notes) {
     '解压后覆盖旧文件夹，**data 目录不要删**（游戏库、封面、存档都在里面）。'
   ].join('\n');
 
-  const created = apiPost(relPath, {
-    access_token: TOKEN, tag_name: tag, name: `点游 v${version}`,
-    body, prerelease: 'false', target_commitish: branch
+  const created = apiPostJson(relPath, {
+    tag_name: tag, name: `点游 v${version}`,
+    body, prerelease: false, target_commitish: branch
   }, 120);
   if (!created || !created.id) die('创建 Release 失败：' + JSON.stringify(created).slice(0, 400));
   log(`  Release 已创建：${created.html_url || (created.id + '')}`);
