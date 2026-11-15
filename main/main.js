@@ -986,7 +986,11 @@ function createWindow() {
     frame: false,
     show: false,
     useContentSize: true,
-    backgroundColor: '#07070a',
+    // 苹果风格玻璃：Win11 交给系统画亚克力底，页面自身再用半透明面板叠一层毛玻璃。
+    // 不设 transparent（会破坏模拟器窗口嵌入），只把底色设为全透明让材质透出来。
+    backgroundColor: '#00000000',
+    backgroundMaterial: 'acrylic',
+    roundedCorners: true,
     autoHideMenuBar: true,
     icon: path.join(__dirname, '..', 'build', 'icon.ico'),
     webPreferences: {

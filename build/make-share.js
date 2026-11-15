@@ -35,9 +35,12 @@ function copyTree(src, dest) {
   if (!done) throw new Error('复制失败：' + src);
 }
 
-// 1. 程序文件（跳过 data）
+// 1. 程序文件（跳过数据目录与用户自己的游戏/模拟器）
+//    D://点游 现在也可能装着 emulators / GAME（几十 GB），绝不能进发布包
+const SKIP_DIRS = new Set(['data', 'emulators', 'GAME', 'games', 'roms', 'rom']);
+const SKIP_FILES = /^(shot-.*\.png|_.*\.tmp)$/i;
 for (const name of fs.readdirSync(RELEASE)) {
-  if (name === 'data') continue;
+  if (SKIP_DIRS.has(name) || SKIP_FILES.test(name)) continue;
   const src = path.join(RELEASE, name);
   const dst = path.join(OUT, name);
   copyTree(src, dst);

@@ -252,39 +252,50 @@ function renderRail() {
 
   const parts = [];
   parts.push(`
-    <button class="rail-item rail-head ${state.view === 'platforms' ? 'is-active' : ''}" data-view="platforms" title="全部平台">
-      <span class="rail-glyph" style="--pc:#e8c37a">台</span>
-      <span class="rail-label">全部平台</span>
-      <span class="rail-count">${usedCount()}</span>
+    <button class="pb-item ${state.view === 'platforms' ? 'is-active' : ''}" data-view="platforms" title="全部平台">
+      <span class="pb-glyph" style="--pc:#e8c37a">台</span>
+      <span>全部平台</span>
+      <span class="pb-count">${usedCount()}</span>
     </button>
-    <button class="rail-item rail-head ${state.platform === 'all' && state.view !== 'home' && state.view !== 'platforms' ? 'is-active' : ''}"
+    <button class="pb-item ${state.platform === 'all' && state.view !== 'home' && state.view !== 'platforms' ? 'is-active' : ''}"
             data-platform="all" title="全部游戏（${state.games.length}）">
-      <span class="rail-glyph" style="--pc:#e8c37a">全</span>
-      <span class="rail-label">全部游戏</span>
-      <span class="rail-count">${state.games.length}</span>
+      <span class="pb-glyph" style="--pc:#e8c37a">全</span>
+      <span>全部游戏</span>
+      <span class="pb-count">${state.games.length}</span>
     </button>`);
 
   const groups = PLATFORM_GROUPS
     .map((grp) => ({ grp, n: groupTotal(grp) }))
     .filter((x) => x.n > 0);
 
-  if (groups.length) parts.push('<div class="rail-sep"></div>');
+  if (groups.length) parts.push('<div class="pb-sep"></div>');
 
   for (const { grp, n } of groups) {
-    // 从「全部平台」点进单个平台时，也把它所属的分类标为当前
     const active = state.view === 'platform'
       && (state.platform === grp.key
         || grp.platforms.includes(String(state.platform || '').toLowerCase()));
     parts.push(`
-      <button class="rail-item ${active ? 'is-active' : ''}" data-platform="${grp.key}"
+      <button class="pb-item ${active ? 'is-active' : ''}" data-platform="${grp.key}"
               title="${escapeHtml(grp.label)}（${n} 个）">
-        <span class="rail-glyph" style="--pc:${grp.color}">${grp.glyph}</span>
-        <span class="rail-label">${escapeHtml(grp.label)}</span>
-        <span class="rail-count">${n}</span>
+        <span class="pb-glyph" style="--pc:${grp.color}">${grp.glyph}</span>
+        <span>${escapeHtml(grp.label)}</span>
+        <span class="pb-count">${n}</span>
       </button>`);
   }
 
-  $('railList').innerHTML = parts.join('');
+  const actions = [
+    ['openSources', '+', '连接平台', '绑定 Steam / Epic / GOG 等平台账号'],
+    ['syncSources', '↻', '同步平台游戏', '重新识别平台里已安装的游戏'],
+    ['rescan', '⟳', '重新扫描', '重新扫描游戏目录']
+  ];
+  const actionEl = $('pbActions');
+  if (actionEl) {
+    actionEl.innerHTML = actions.map(([act, glyph, label, title]) =>
+      `<button class="pb-item pb-action" data-act="${act}" title="${title}">` +
+      `<span class="pb-glyph">${glyph}</span><span>${label}</span></button>`).join('');
+  }
+  const track = $('pbTrack');
+  if (track) track.innerHTML = parts.join('');
 }
 
 /* ---------------------------------------------------------- 渲染：英雄区 */
@@ -798,13 +809,7 @@ function renderHallTabs() {
     `<button class="hall-tab ${state.view === 'favorite' ? 'is-active' : ''}" data-view="favorite" data-platform="all" style="--tc:#e88b8b"><i></i>收藏<b>${fav}</b></button>`,
     `<button class="hall-tab ${state.view === 'recent' ? 'is-active' : ''}" data-view="recent" data-platform="all" style="--tc:#8ec5ff"><i></i>最近启动<b>${recent}</b></button>`
   ];
-  for (const grp of PLATFORM_GROUPS) {
-    const n = grp.platforms.reduce((sum, k) => sum + (norm.get(k) || 0), 0);
-    if (!n) continue;
-    const active = state.view === 'platform'
-      && (state.platform === grp.key || grp.platforms.includes(String(state.platform || '').toLowerCase()));
-    tabs.push(`<button class="hall-tab ${active ? 'is-active' : ''}" data-view="platform" data-platform="${grp.key}" style="--tc:${grp.color}"><i></i>${escapeHtml(grp.label)}<b>${n}</b></button>`);
-  }
+  // 平台分类统一由顶部横向栏承担，这里只保留视图切换，避免两排重复
   $('hallTabs').innerHTML = tabs.join('');
 }
 
@@ -924,7 +929,7 @@ function renderHall() {
 
 /* ---------------------------------------------------------- 空间导航 */
 const FOCUS_SELECTOR = [
-  '.rail-item', '.tab', '.hero-actions .btn', '.card', '.pf-card', '.pt-pill',
+  '.pb-item', '.tab', '.hero-actions .btn', '.card', '.pf-card', '.pt-pill',
   '.link-btn', '.tile', '.set-tab', '.settings-body .btn', '.settings-body select',
   '.detail-actions .btn',
   '.hh-round', '.hg-round', '.hg-play', '.hg-small', '.hg-thumb',
@@ -953,7 +958,7 @@ function getFocusables() {
   return [...scope.querySelectorAll(FOCUS_SELECTOR)].filter((el) => {
     if (el.offsetParent === null) return false;
     // 侧栏是可滚动容器：视口外的平台也要能走到，focusEl 会自动滚进来
-    if (el.closest('.rail-scroll')) return true;
+    if (el.closest('.pb-track')) return true;
     if (el.closest('.row-track')) return true;
     const r = el.getBoundingClientRect();
     return r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < window.innerHeight;
@@ -1917,10 +1922,15 @@ function renderSourceGrid() {
       </div>
       <div class="src-counts"><b>${x.total}</b> 个游戏 · 已安装 ${x.installed} · 未安装 ${x.notInstalled}</div>
       <p class="hint">${escapeHtml(x.note || x.hint || '')}</p>
+      ${x.credentials
+        ? (c.apiKey && c.steamId
+            ? `<div class="src-bind is-on">✓ 已绑定账号 · SteamID ${escapeHtml(String(c.steamId).slice(-4))} · 每次启动自动同步</div>`
+            : '<div class="src-bind">未绑定账号：现在只识别本机已安装的游戏。填下面的 API Key 与 SteamID，可把库里没装的游戏也收进来</div>')
+        : '<div class="src-bind is-auto">已安装就自动识别，不需要绑定账号</div>'}
       ${x.credentials ? `<div class="src-creds">
-        <label>官方 API Key<input type="password" data-src-field="apiKey" value="${escapeHtml(c.apiKey || '')}" placeholder="在 steamcommunity.com/dev/apikey 申请" /></label>
+        <label>官方 API Key<input type="password" data-src-field="apiKey" value="${escapeHtml(c.apiKey || '')}" placeholder="steamcommunity.com/dev/apikey 免费申请" /></label>
         <label>SteamID64<input type="text" data-src-field="steamId" value="${escapeHtml(c.steamId || '')}" placeholder="17 位数字" /></label>
-        <button class="btn ghost small" data-src-save="${escapeHtml(x.key)}">保存并同步</button>
+        <button class="btn ghost small" data-src-save="${escapeHtml(x.key)}">绑定并同步</button>
         <span class="hint" style="margin:0">仅保存在本机，用于调用 Steam 官方接口；不读取账号密码</span>
         ${c.lastError ? `<span class="hint src-error" style="margin:0">${escapeHtml(c.lastError)}</span>` : ''}
       </div>` : ''}
@@ -2244,9 +2254,12 @@ function bindUi() {
   }, true);
 
   // 侧栏
-  $('railList').addEventListener('click', (e) => {
-    const btn = e.target.closest('.rail-item');
+  $('platformBar').addEventListener('click', (e) => {
+    const btn = e.target.closest('.pb-item');
     if (!btn) return;
+    if (btn.dataset.act === 'openSources') { openSettings('sources'); sfx.click(); return; }
+    if (btn.dataset.act === 'syncSources') { syncSources(); sfx.click(); return; }
+    if (btn.dataset.act === 'rescan') { doScan(); sfx.click(); return; }
     if (btn.dataset.view) { switchView(btn.dataset.view, 'all'); return; }
     const key = btn.dataset.platform;
     switchView(key === 'all' ? 'all' : 'platform', key);
@@ -2466,7 +2479,8 @@ function bindUi() {
     const r = await api.library.scan();
     if (!r.ok) { setStatus('扫描失败：' + r.error, 'error'); toast('扫描失败：' + r.error, 'err'); }
   };
-  $('btnScan').addEventListener('click', doScan);
+  const btnScanEl = $('btnScan');
+  if (btnScanEl) btnScanEl.addEventListener('click', doScan);
   $('homeScan').addEventListener('click', doScan);
   $('emptyScan').addEventListener('click', doScan);
   $('rescanBtn').addEventListener('click', doScan);
@@ -3411,7 +3425,18 @@ function updateClock() {
   $('clock').textContent = text;
   const home = $('homeClock');
   if (home) home.textContent = text;
+  const bootClock = $('bootClock');
+  if (bootClock) bootClock.textContent = text;
 }
 
 window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// 兜底：任何异常都不该把用户困在启动页
+const bootFallback = setTimeout(() => {
+  const b = document.getElementById('boot');
+  const a = document.getElementById('app');
+  if (b) b.classList.add('done');
+  if (a) a.classList.remove('is-hidden');
+}, 5500);
+
 boot();

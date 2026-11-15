@@ -6,12 +6,25 @@
         content="default-src 'self'; img-src 'self' dyimg: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:;" />
   <title>点游 · LittleGame</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="glass.css" />
 </head>
 <body>
-  <!-- ================= 启动动画 ================= -->
+  <!-- ================= 启动页：大屏（Steam Big Picture 风格） ================= -->
   <div id="boot" class="boot">
-    <div class="boot-inner">
-      <div class="boot-mark">
+    <div class="bp-aurora"></div>
+
+    <header class="bp-top">
+      <div class="bp-top-left">
+        <span class="bp-live"></span>
+        <span>本地游戏库就绪</span>
+      </div>
+      <div class="bp-top-right">
+        <span class="bp-time" id="bootClock">--:--</span>
+      </div>
+    </header>
+
+    <div class="bp-center">
+      <div class="bp-mark">
         <svg class="boot-logo" viewBox="0 0 120 120" aria-hidden="true">
           <defs>
             <linearGradient id="lgMark" x1="0" y1="0" x2="0" y2="1">
@@ -41,13 +54,29 @@
           <circle cx="60" cy="64.5" r="3" fill="#fff6e3" />
         </svg>
       </div>
-      <div class="boot-word">
-        <span>点</span><span>游</span>
-      </div>
-      <div class="boot-en">LittleGame</div>
-      <div class="boot-sub">拾起每一段游戏时光</div>
-      <div class="boot-bar"><i></i></div>
+      <h1 class="bp-title">点游</h1>
+      <div class="bp-en">LITTLEGAME&nbsp;&nbsp;·&nbsp;&nbsp;BIG SCREEN</div>
+      <p class="bp-slogan">拾起每一段游戏时光</p>
+      <div class="bp-loading"><i></i></div>
     </div>
+
+    <footer class="bp-tiles">
+      <div class="bp-tile">
+        <span class="bp-tile-k">LIBRARY</span>
+        <b>游戏库</b>
+        <em>模拟器与 PC 游戏，收进同一个界面</em>
+      </div>
+      <div class="bp-tile">
+        <span class="bp-tile-k">PLATFORMS</span>
+        <b>平台</b>
+        <em>Steam / Epic 装好就自动识别</em>
+      </div>
+      <div class="bp-tile">
+        <span class="bp-tile-k">BIG SCREEN</span>
+        <b>大屏模式</b>
+        <em>手柄、电视、客厅都准备好了</em>
+      </div>
+    </footer>
   </div>
 
   <!-- ================= 主界面 ================= -->
@@ -134,17 +163,16 @@
     </header>
 
     <!-- 平台侧栏 -->
-    <aside class="rail">
-      <div class="rail-scroll" id="railList"></div>
-      <div class="rail-foot">
-        <button class="rail-icon-btn" id="btnScan" title="重新扫描游戏">
-          <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
-        </button>
-      </div>
-    </aside>
+    
 
     <!-- 舞台 -->
     <main class="stage" id="stage">
+
+      <!-- 顶部横向平台栏（取代左侧分类栏） -->
+      <div class="platform-bar" id="platformBar">
+        <div class="pb-track" id="pbTrack"></div>
+        <div class="pb-actions" id="pbActions"></div>
+      </div>
       <!-- 首页：精选横幅 -->
       <section class="hero" id="hero">
         <div class="hero-art" id="heroArt"></div>
