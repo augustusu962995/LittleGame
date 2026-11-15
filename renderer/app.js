@@ -101,12 +101,12 @@ function platformOf(key) {
  * 改成按小时候玩过的机器归组，中文名 + 数量，具体平台仍在卡片副标题里显示。
  */
 const PLATFORM_GROUPS = [
-  { key: 'g:pc', label: 'PC 游戏', glyph: 'PC', color: '#4f9de0', platforms: ['steam', 'windows', 'epic', 'gog', 'ea', 'battlenet', 'ubisoft'] },
   { key: 'g:switch', label: 'Switch', glyph: 'NS', color: '#e0574f', platforms: ['switch'] },
   { key: 'g:nintendo', label: '任天堂怀旧', glyph: '任', color: '#e8c37a', platforms: ['fc', 'sfc', 'gb', 'gbc', 'gba', 'n64', 'nds', '3ds', 'wiiu'] },
   { key: 'g:sony', label: '索尼怀旧', glyph: '索', color: '#8ec5ff', platforms: ['ps1', 'ps2', 'ps3', 'psp', 'psv'] },
   { key: 'g:sega', label: '世嘉怀旧', glyph: '世', color: '#b39cff', platforms: ['md', 'dc', 'saturn', 'naomi', 'gg'] },
-  { key: 'g:arcade', label: '街机', glyph: '街', color: '#f07a4a', platforms: ['jieji', 'arcade'] }
+  { key: 'g:arcade', label: '街机', glyph: '街', color: '#f07a4a', platforms: ['jieji', 'arcade'] },
+  { key: 'g:pc', label: '平台游戏', glyph: 'PC', color: '#4f9de0', platforms: ['steam', 'windows', 'epic', 'gog', 'ea', 'battlenet', 'ubisoft'] }
 ];
 
 function platformGroupOf(key) {
@@ -284,6 +284,8 @@ function renderRail() {
   }
 
   const actions = [
+    ['quick', '☰', '快捷', '快捷方式：添加游戏、批量改名、搜海报等'],
+    ['other', '⋯', '其他', '按键说明、全屏、音效、设置'],
     ['openSources', '+', '连接平台', '绑定 Steam / Epic / GOG 等平台账号'],
     ['syncSources', '↻', '同步平台游戏', '重新识别平台里已安装的游戏'],
     ['rescan', '⟳', '重新扫描', '重新扫描游戏目录']
@@ -476,6 +478,8 @@ function renderFeatureCard() {
 }
 
 function renderLibraryCard() {
+  // 首页游戏库卡片已移除；封面回调等地方仍可能调用，这里直接跳过
+  if (!$('hgTotal')) return;
   const favs = state.games.filter((g) => g.favorite).length;
   $('hgTotal').textContent = state.games.length;
   $('hgCaption').textContent = `${usedCount()} 个平台 · ${favs} 个收藏`;
@@ -503,8 +507,7 @@ function renderLibraryCard() {
   }).join('');
 }
 
-function renderQuickList() {
-  const items = [
+const QUICK_ITEMS = [
     { act: 'scan', title: '添加游戏', sub: '重新扫描本地游戏目录' },
     { act: 'addLocal', title: '添加本地游戏', sub: '选文件夹，自动识别游戏启动程序' },
     { act: 'addExe', title: '添加游戏程序', sub: '直接选 exe，一次可以多选' },
@@ -512,15 +515,47 @@ function renderQuickList() {
     { act: 'platforms', title: '全部平台', sub: '按平台浏览游戏' },
     { act: 'favorite', title: '我的收藏', sub: '快速找到常玩的游戏' },
     { act: 'covers', title: '联网搜海报', sub: '自动补齐缺失的封面' },
-    { act: 'settings', title: '启动与显示', sub: '窗口接管、主题与音效' }
-  ];
-  $('hgQuick').innerHTML = items.map((it) => `
-    <button class="hg-quick-item" data-act="${it.act}">
-      <span class="hg-quick-ico"><svg viewBox="0 0 24 24">${QUICK_ICONS[it.act] || QUICK_ICONS.settings}</svg></span>
-      <span class="hg-quick-txt"><b>${it.title}</b><em>${it.sub}</em></span>
-      <span class="hg-quick-arrow">›</span>
-    </button>`).join('');
+{ act: 'settings', title: '启动与显示', sub: '窗口接管、主题与音效' }
+];
+
+const OTHER_ITEMS = [
+  { act: 'help', title: '按键说明', sub: '键盘与手柄操作对照' },
+  { act: 'fullscreen', title: '全屏', sub: '全屏 / 退出全屏' },
+  { act: 'sound', title: '音效开关', sub: '界面点击音效' },
+  { act: 'scan', title: '重新扫描', sub: '重新识别游戏目录' },
+  { act: 'settings', title: '启动与显示', sub: '窗口接管、主题与音效' }
+];
+
+function renderQuickMenu(kind) {
+  const list = kind === 'other' ? OTHER_ITEMS : QUICK_ITEMS;
+  const qmTitle = $('qmTitle');
+  if (qmTitle) qmTitle.textContent = kind === 'other' ? '其他' : '快捷方式';
+  const box = $('qmList');
+  if (box) {
+    box.innerHTML = list.map((it) => `
+      <button class="qm-item" data-act="${it.act}">
+        <span class="qm-ico"><svg viewBox="0 0 24 24">${QUICK_ICONS[it.act] || QUICK_ICONS.settings}</svg></span>
+        <span class="qm-txt"><b>${it.title}</b><em>${it.sub}</em></span>
+      </button>`).join('');
+  }
+  state.quickKind = kind;
 }
+
+function openQuickMenu(kind) {
+  renderQuickMenu(kind);
+  const m = $('quickMenu');
+  if (!m) return;
+  m.hidden = false;
+  requestAnimationFrame(() => m.classList.add('on'));
+}
+
+function closeQuickMenu() {
+  const m = $('quickMenu');
+  if (!m || m.hidden) return;
+  m.classList.remove('on');
+  setTimeout(() => { m.hidden = true; }, 180);
+}
+
 
 function renderShelf() {
   const ids = state.shuffleIds || [];
@@ -537,11 +572,26 @@ function renderShelf() {
     { act: 'platforms', label: '全部平台', en: 'PLATFORMS', n: 2 },
     { act: 'random', label: '随便逛逛', en: 'SURPRISE ME', n: 3 }
   ];
-  $('shelfTrack').innerHTML = cards.map((c) => `
-    <button class="shelf-card" data-act="${c.act}">
+  $('shelfTrack').innerHTML = cards.map((c) => {
+    const g = picks[c.n];
+    return `
+    <button class="shelf-card" data-act="${c.act}" data-game="${g ? g.id : ''}">
       ${bg(c.n)}
       <span class="shelf-txt"><b>${c.label}</b><em>${c.en}</em></span>
-    </button>`).join('');
+    </button>`;
+  }).join('');
+
+  // 首页整幅背景跟着这批推荐里第一张有海报的游戏走
+  applyShelfBackdrop(picks.find((g) => g && g.coverUrl));
+}
+
+function applyShelfBackdrop(g) {
+  const bd = $('backdropImg');
+  if (!bd) return;
+  if (g && g.coverUrl) {
+    bd.style.backgroundImage = `url("${g.coverUrl}")`;
+    bd.classList.add('on');
+  }
 }
 
 function shuffleFeature() {
@@ -664,8 +714,6 @@ function renderHome() {
 
   renderHero(featuredGame());          // 仍负责整幅背景光晕
   renderFeatureCard();
-  renderLibraryCard();
-  renderQuickList();
 
   if (!state.shuffleIds || state.shuffleIds.length === 0) {
     state.shuffleIds = freshShuffleIds();
@@ -1057,34 +1105,35 @@ function setFocus(id, { silent = false } = {}) {
 }
 
 function moveFocus(dx, dy) {
-  const cards = [...document.querySelectorAll('.card')];
-  if (!cards.length) return;
-  const idx = cards.findIndex((c) => c.dataset.id === state.focusedId);
-  if (idx < 0) { setFocus(cards[0].dataset.id); return; }
+  const list = getFocusables();
+  if (!list.length) return;
+  const cur = state.focusEl;
+  if (!cur || !list.includes(cur)) { focusEl(list[0]); return; }
 
-  if (dx) {
-    const next = idx + dx;
-    if (next >= 0 && next < cards.length) setFocus(cards[next].dataset.id);
-    return;
+  const cr = cur.getBoundingClientRect();
+  const cx = cr.left + cr.width / 2;
+  const cy = cr.top + cr.height / 2;
+  let best = null;
+  let bestScore = Infinity;
+
+  for (const el of list) {
+    if (el === cur) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4) continue;
+    const ex = r.left + r.width / 2;
+    const ey = r.top + r.height / 2;
+    const vx = ex - cx;
+    const vy = ey - cy;
+    if (dx && Math.sign(vx) !== Math.sign(dx)) continue;
+    if (dy && Math.sign(vy) !== Math.sign(dy)) continue;
+    const primary = dx ? Math.abs(vx) : Math.abs(vy);
+    const secondary = dx ? Math.abs(vy) : Math.abs(vx);
+    if (primary < 10) continue;
+    // 主方向优先，侧向偏移加重惩罚：同一行/同一列的元素更容易被选中
+    const score = primary + secondary * 2.4;
+    if (score < bestScore) { bestScore = score; best = el; }
   }
-  // 按行计算列数
-  const rows = [];
-  let lastTop = null;
-  for (const c of cards) {
-    const top = Math.round(c.getBoundingClientRect().top);
-    if (lastTop === null || Math.abs(top - lastTop) > 6) {
-      rows.push([]);
-      lastTop = top;
-    }
-    rows[rows.length - 1].push(c);
-  }
-  const r = rows.findIndex((row) => row.some((c) => c.dataset.id === state.focusedId));
-  if (r < 0) return;
-  const col = rows[r].findIndex((c) => c.dataset.id === state.focusedId);
-  const targetRow = rows[r + dy];
-  if (!targetRow) return;
-  const target = targetRow[Math.min(col, targetRow.length - 1)];
-  if (target) setFocus(target.dataset.id);
+  if (best) focusEl(best);
 }
 
 /* ---------------------------------------------------------- 详情 */
@@ -1876,7 +1925,8 @@ function renderSettings() {
   $('optSound').checked = !!s.soundEnabled;
   $('optLaunchMode').value = s.launchMode || 'embed';
   const dz = typeof s.gamepadDeadzone === 'number' ? s.gamepadDeadzone : 0.55;
-  $('optLivingRoom').checked = !!s.livingRoom;
+  const optLR = $('optLivingRoom');
+  if (optLR) optLR.checked = false;
   $('optDeadzone').value = dz;
   $('deadzoneValue').textContent = Number(dz).toFixed(2);
   $('optGamepadNav').checked = s.gamepadNav !== false;
@@ -2055,27 +2105,16 @@ async function saveSettings(patch) {
   }
 }
 
-/* ---------------------------------------------------------- 客厅模式 */
-function applyLivingRoom(on) {
-  state.livingRoom = !!on;
-  document.body.classList.toggle('is-living-room', !!on);
-  document.body.classList.toggle('is-fullscreen', !!on);
+/* ---------------------------------------------------------- 显示模式 */
+// 客厅模式已取消：电脑与电视统一用同一套大屏布局，不再切 zoom / 隐藏状态栏
+function applyLivingRoom() {
+  state.livingRoom = false;
+  document.body.classList.remove('is-living-room');
+  document.body.classList.remove('is-fullscreen');
 }
 
-async function toggleLivingRoom(force) {
-  const on = typeof force === 'boolean' ? force : !state.livingRoom;
-  await saveSettings({ livingRoom: on });
-  applyLivingRoom(on);
-  const btn = $('optLivingRoom');
-  if (btn) btn.checked = on;
-  if (on) {
-    const st = await api.window.state();
-    if (!st.fullscreen) await api.window.action('fullscreen');
-    toast('客厅模式已开启 · F10 退出', 'ok');
-  } else {
-    toast('已退出客厅模式');
-  }
-  sfx.click();
+async function toggleLivingRoom() {
+  toast('已统一为大屏布局，电脑和电视显示一致', 'ok');
 }
 
 function cycleTab(dir) {
@@ -2257,12 +2296,34 @@ function bindUi() {
   $('platformBar').addEventListener('click', (e) => {
     const btn = e.target.closest('.pb-item');
     if (!btn) return;
+    if (btn.dataset.act === 'quick') { openQuickMenu('quick'); sfx.click(); return; }
+    if (btn.dataset.act === 'other') { openQuickMenu('other'); sfx.click(); return; }
     if (btn.dataset.act === 'openSources') { openSettings('sources'); sfx.click(); return; }
     if (btn.dataset.act === 'syncSources') { syncSources(); sfx.click(); return; }
     if (btn.dataset.act === 'rescan') { doScan(); sfx.click(); return; }
     if (btn.dataset.view) { switchView(btn.dataset.view, 'all'); return; }
     const key = btn.dataset.platform;
     switchView(key === 'all' ? 'all' : 'platform', key);
+  });
+
+  // 顶部「快捷 / 其他」浮层菜单
+  const qmList = $('qmList');
+  if (qmList) {
+    qmList.addEventListener('click', (e) => {
+      const item = e.target.closest('.qm-item');
+      if (!item) return;
+      closeQuickMenu();
+      handleHomeAction(item.dataset.act, item.dataset);
+    });
+  }
+  const qmCloseBtn = $('qmClose');
+  if (qmCloseBtn) qmCloseBtn.addEventListener('click', closeQuickMenu);
+  document.addEventListener('click', (e) => {
+    const m = $('quickMenu');
+    if (!m || m.hidden) return;
+    if (e.target.closest('#quickMenu')) return;
+    if (e.target.closest('[data-act="quick"]') || e.target.closest('[data-act="other"]')) return;
+    closeQuickMenu();
   });
 
   // 首页：三列面板动作 / 缩略图 / 卡片 / 平台入口 / 查看全部
@@ -2282,6 +2343,16 @@ function bindUi() {
     if (e.target.closest('.card-fav')) { toggleFavorite(id); return; }
     openDetail(id);
   });
+
+  const shelfTrackEl = $('shelfTrack');
+  if (shelfTrackEl) {
+    shelfTrackEl.addEventListener('mouseover', (e) => {
+      const card = e.target.closest('.shelf-card');
+      if (!card || !card.dataset.game) return;
+      const g = state.games.find((x) => x.id === card.dataset.game);
+      if (g) applyShelfBackdrop(g);
+    });
+  }
 
   $('home').addEventListener('mouseover', (e) => {
     const card = e.target.closest('.card');
@@ -2634,7 +2705,8 @@ function bindUi() {
     toast(e.target.value === 'window' ? '已改为独立窗口启动' : '下次启动游戏生效', 'ok');
   });
 
-  $('optLivingRoom').addEventListener('change', (e) => toggleLivingRoom(e.target.checked));
+  const optLR2 = $('optLivingRoom');
+  if (optLR2) optLR2.addEventListener('change', (e) => toggleLivingRoom(e.target.checked));
   $('optDeadzone').addEventListener('input', (e) => {
     const v = Number(e.target.value);
     $('deadzoneValue').textContent = v.toFixed(2);
@@ -2857,7 +2929,6 @@ function onKeyDown(e) {
       if (id) openDetail(id);
       break;
     }
-    case 'F10': e.preventDefault(); toggleLivingRoom(); break;
     case 'F11': api.window.action('fullscreen'); break;
     default: break;
   }
@@ -3044,7 +3115,7 @@ function pollGamepad() {
   else if (pressed(14) || lx < -dead) dir = 'left';
   else if (pressed(15) || lx > dead) dir = 'right';
   if (dir !== padState.dir) { padState.dir = dir; padState.held = 0; padState.last = 0; }
-  const repeat = state.livingRoom ? (padState.held > 3 ? 85 : 220) : (padState.held > 2 ? 100 : 260);
+  const repeat = padState.held > 2 ? 100 : 260;
   if (dir && now - padState.last > repeat) {
     padState.last = now;
     padState.held += 1;
@@ -3237,7 +3308,7 @@ async function boot() {
   state.settings = info.settings;
   applyAccent(info.settings.accent || '#e8c37a');
   document.body.classList.toggle('reduce-blur', info.settings.backdropBlur === false);
-  applyLivingRoom(!!info.settings.livingRoom);
+  applyLivingRoom();
   state.libraryLayout = info.settings.libraryLayout === 'grid' ? 'grid' : 'hall';
   state.gamepadNav = info.settings.gamepadNav !== false;
   state.padHomeExit = info.settings.padHomeExit !== false;
@@ -3392,7 +3463,7 @@ async function boot() {
     switchView(view, 'all');
   } else if (hash.startsWith('settings') || hash.startsWith('living')) {
     setTimeout(() => {
-      if (hash.startsWith('living')) { applyLivingRoom(true); return; }
+      if (hash.startsWith('living')) { openSettings('look'); return; }
       openSettings(hash.split(':')[1]);
     }, 900);
   }
