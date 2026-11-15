@@ -1,27 +1,29 @@
 {
-  "version": "1.18.5",
+  "version": "1.18.6",
   "date": "2026-11-15",
   "notes": [
-    "更新源从腾讯云 COS 迁到 Gitee：以后版本都在 Gitee 发布，官网下载按钮也指向 Gitee 发行版页，免费无需登录",
-    "设置 → 检查更新支持分卷自动下载：Gitee 单附件限 100MB，安装包切成 2 卷，客户端逐卷下载、校验大小并自动合成完整 zip",
-    "修正 Gitee 下载页地址：/releases/latest 会跳去下载源码包，官网和更新提示统一改指 /releases 附件列表页",
-    "仓库已设为公开，两个分卷、merge.bat、下载说明都可以匿名直接下载"
+    "启动页改成 Steam 大屏样式：全屏氛围底 + 大字号品牌 + 三块信息卡，进游戏前不再一闪而过",
+    "平台分类从左侧竖栏移到顶部横向栏，右侧固定「连接平台 / 同步平台游戏 / 重新扫描」，窄屏自动收成图标",
+    "整体换成苹果玻璃质感：Win11 系统亚克力底 + 毛玻璃卡片、大圆角、高光边，标题栏与状态栏同步",
+    "首页排版放大：主视觉更高、三列卡片更宽松、游戏库数字与快捷入口不再挤在一起",
+    "平台连接：Steam 填 API Key + SteamID 即可绑定，绑定后每次启动自动同步官方库（含未安装的游戏）；Epic / GOG / EA / Battle.net / Ubisoft 装好就自动识别，不需要账号",
+    "修复：删掉左侧栏后「重新扫描」按钮失效会让启动页卡住，已修好并加了启动兜底"
   ],
   "url": "",
-  "size": 153708894,
+  "size": 152952488,
   "page": "https://gitee.com/one1eno/dianyou/releases",
-  "name": "dianyou-1.18.5-win64.zip",
-  "sha256": "d628b110c55f7e38666dad8accd251778c83a43da1ce5eab0c3dd4f1289cd658",
+  "name": "dianyou-1.18.6-win64.zip",
+  "sha256": "b9580b0dada06d3af2d4d911ef99c1b1d7acc220c755f76afa65837226097ae8",
   "parts": [
     {
-      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.18.5/dianyou-1.18.5-win64.zip.part1",
+      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.18.6/dianyou-1.18.6-win64.zip.part1",
       "size": 94371840,
-      "sha256": "6b28cf7019557035d65ab8200e7fd87a5046946df4d5aa4c5d97b05934e16157"
+      "sha256": "efc9479ae6983ec81d9f7cea3a784c72de7abf62490c4879bdf59d520c413b9b"
     },
     {
-      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.18.5/dianyou-1.18.5-win64.zip.part2",
-      "size": 59337054,
-      "sha256": "12c345d009b222c96261e713a6a2aebe2c614db1ffb00059992f96b086ace389"
+      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.18.6/dianyou-1.18.6-win64.zip.part2",
+      "size": 58580648,
+      "sha256": "90dd14848c6eeb83817bc51821d944322a1de97dcb763f055f967d9fffb60cd9"
     }
   ]
 }
