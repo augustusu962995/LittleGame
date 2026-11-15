@@ -42,3 +42,7 @@ promo/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# 开发期截图与临时产物
+build/shots/
+build/_*.js
