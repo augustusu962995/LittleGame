@@ -220,8 +220,7 @@
             </div>
             <div class="hh-tools">
               <button class="hh-round" data-act="scan" title="重新扫描游戏"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></button>
-              <button class="hh-round" data-act="fullscreen" title="全屏"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-              <button class="hh-round" data-act="living" title="客厅 / 电视模式"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M8 21h8M12 17.5V21"/></svg></button>
+              <button class="hh-round" data-act="fullscreen" title="全屏"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
               <button class="hh-round" data-act="sound" title="音效开关"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg></button>
               <button class="hh-round" data-act="favorite" title="我的收藏"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 10l6.1-.9z"/></svg></button>
               <button class="hh-round" data-act="help" title="键盘 / 手柄按键说明"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9"/><circle cx="12" cy="17" r="0.9" fill="currentColor" stroke="none"/></svg></button>
@@ -232,24 +231,7 @@
           </div>
 
           <div class="home-grid">
-            <section class="hg-card hg-feature" id="hgFeature"></section>
-
-            <section class="hg-card hg-library">
-              <div class="hg-top">
-                <span class="hg-kicker">游戏库 · LIBRARY</span>
-                <button class="hg-round" data-act="all" title="全部游戏"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-              </div>
-              <div class="hg-number" id="hgTotal">0</div>
-              <div class="hg-caption" id="hgCaption">已收录游戏</div>
-              <div class="hg-sep"></div>
-              <div class="hg-kicker">最近加入</div>
-              <div class="hg-thumbs" id="hgThumbs"></div>
-            </section>
-
-            <section class="hg-card hg-quick">
-              <div class="hg-top"><span class="hg-kicker">快捷方式 · SHORTCUTS</span></div>
-              <div class="hg-quick-list" id="hgQuick"></div>
-            </section>
+            <section class="hg-card hg-feature" id="hgFeature"></section>
           </div>
 
           <div class="home-shelf">
@@ -405,6 +387,17 @@
         <span><kbd>Esc</kbd> 返回</span>
       </div>
     </footer>
+
+    <!-- 顶部快捷 / 其他 菜单 -->
+    <div class="quick-menu" id="quickMenu" hidden>
+      <div class="qm-head">
+        <b id="qmTitle">快捷方式</b>
+        <button class="qm-close" id="qmClose" title="关闭">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="qm-list" id="qmList"></div>
+    </div>
 
     <!-- 详情浮层 -->
     <div class="overlay detail-overlay" id="detailOverlay" hidden>
@@ -656,14 +649,7 @@
             <div class="set-line">
               <span>游戏中返回</span>
               <span class="hint" style="margin:0">按 <kbd>Alt + Q</kbd>、手柄同时按住 <kbd>LT + RT</kbd>，或点顶部「返回游戏库」；手柄长按 <kbd>Back</kbd> 可重开游戏</span>
-            </div>
-
-            <h3>客厅 / 电视模式</h3>
-            <p class="hint">放大界面与焦点框、隐藏底部状态栏，自动进入全屏；手柄支持肩键切页、扳机翻页、右摇杆滚动。按 <kbd>F10</kbd> 随时切换。</p>
-            <div class="set-line">
-              <span>启用客厅模式</span>
-              <label class="switch"><input type="checkbox" id="optLivingRoom" /><i></i></label>
-            </div>
+            </div>
             <div class="set-line">
               <span>摇杆死区 <em class="hint" id="deadzoneValue" style="margin:0;font-style:normal">0.55</em></span>
               <input type="range" id="optDeadzone" min="0.2" max="0.8" step="0.05" value="0.55" style="width:170px" />
@@ -749,8 +735,7 @@
               <div><kbd>F</kbd><span>收藏</span></div>
               <div><kbd>I</kbd><span>详情</span></div>
               <div><kbd>/</kbd><span>搜索</span></div>
-              <div><kbd>F11</kbd><span>全屏</span></div>
-              <div><kbd>F10</kbd><span>客厅 / 电视模式</span></div>
+              <div><kbd>F11</kbd><span>全屏</span></div>
               <div><kbd>Alt + Q</kbd><span>游戏中返回点游</span></div>
               <div><kbd>LT + RT</kbd><span>游戏中退出回主页</span></div>
               <div><kbd>Back 长按</kbd><span>游戏中重开</span></div>
