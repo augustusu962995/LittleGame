@@ -1,26 +1,26 @@
 {
-  "version": "1.19.1",
+  "version": "1.19.2",
   "date": "2026-11-15",
   "notes": [
-    "首页整幅背景直接显示当前推荐游戏的海报：轻微柔化、提亮到七成，不再是一团模糊色块",
-    "鼠标移到任意游戏卡、或用手柄/键盘选中卡片时，背景会跟着换成那张海报",
-    "首页大卡片加了一层深底，背景再花也不会干扰标题与按钮的阅读"
+    "修复：打包版一直提示「试用已结束、请激活」，即使输入过激活码也没用——原因是 Electron 内置的加密库验不了 Ed25519 签名，已改成纯 JS 验签，旧激活码继续有效",
+    "修复：启动时可能把已保存的激活码覆盖成空字符串，导致下次又要重新输入；已在读回激活码时一并保留原文",
+    "首页背景继续显示当前推荐游戏的海报"
   ],
   "url": "",
-  "size": 153033409,
+  "size": 153087144,
   "page": "https://gitee.com/one1eno/dianyou/releases",
-  "name": "dianyou-1.19.1-win64.zip",
-  "sha256": "6b3d8b2954473e094ce791dfbebeef1f2fe7218ff94be945a8eecaeae2ba9fe9",
+  "name": "dianyou-1.19.2-win64.zip",
+  "sha256": "fbb8cb896260f2b735b47ab00693f55ff99ffc1a2f1d7427a8ede7bc8164e39e",
   "parts": [
     {
-      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.1/dianyou-1.19.1-win64.zip.part1",
+      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.2/dianyou-1.19.2-win64.zip.part1",
       "size": 94371840,
-      "sha256": "c99a823b80df4010b059e911c96e9a80d7fad107bd2c99b866a2d11ec9b71724"
+      "sha256": "032d5332ecf5c8cda3095519f1d626d276046c2eaed4cddcb8975fe192ea7abd"
     },
     {
-      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.1/dianyou-1.19.1-win64.zip.part2",
-      "size": 58661569,
-      "sha256": "034cbe1432b126898a8bd7164b7d634e28d6ba87dc56f70c03e1f9030980d389"
+      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.2/dianyou-1.19.2-win64.zip.part2",
+      "size": 58715304,
+      "sha256": "50d30d176a7abe8d9462f9e3a24b130f8e628e1062e6b7d951394721e1768f03"
     }
   ]
 }
