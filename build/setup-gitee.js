@@ -66,4 +66,4 @@ if (detected) {
 const file = path.join(__dirname, '..', '.gitee.json');
 fs.writeFileSync(file, JSON.stringify({ owner: user, repo, token, branch: 'master' }, null, 2) + '\n', 'utf8');
 console.log('✔ 已写入 ' + path.basename(file) + '（只在本机，不会进仓库）');
-console.log('  下一步：回来跟我说「继续」，我会执行发版（打包可跳过，直接用已打好的 1.18.4 包）。');
+console.log('  下一步：回来跟我说「继续」，我会打包并发版到 Gitee。');
