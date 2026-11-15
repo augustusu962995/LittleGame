@@ -420,8 +420,8 @@ function toTrash(p) {
   try {
     execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
       { stdio: 'ignore', timeout: 30000 });
-    return !fs.existsSync(p);
-  } catch { return false; }
+  } catch { /* PowerShell 偶尔删成功却返回非 0，一律以文件是否真的消失为准 */ }
+  return !fs.existsSync(p);
 }
 
 function cleanLocalArtifacts(version, purge) {
