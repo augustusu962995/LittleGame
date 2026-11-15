@@ -430,11 +430,20 @@ function cleanLocalArtifacts(version, purge) {
   const mb = list.reduce((a, b) => a + b.size, 0) / 1048576;
   log(`\n▶ 清理本地历史版本：${list.length} 个文件 / ${mb.toFixed(0)} MB（移入回收站，可还原）…`);
   let ok = 0; let skip = 0;
-  for (const it of list) {
-    if (toTrash(it.file)) ok += 1;
-    else { skip += 1; log('  跳过（未能移入回收站）：' + it.file); }
+  const BATCH = 10;
+  for (let i = 0; i < list.length; i += BATCH) {
+    const batch = list.slice(i, i + BATCH);
+    let failed = false;
+    for (const it of batch) {
+      if (toTrash(it.file)) ok += 1;
+      else { skip += 1; failed = true; log('  跳过（未能移入回收站）：' + it.file); break; }
+    }
+    // 每批结束后逐个复核，失败立即停止，绝不继续往下删
+    const still = batch.filter((it) => fs.existsSync(it.file)).length;
+    log(`  第 ${Math.floor(i / BATCH) + 1} 批：累计入回收站 ${ok} 个，本批仍在磁盘 ${still} 个`);
+    if (failed || still) { log('  检测到失败，停止后续批次（不做任何永久删除）'); break; }
   }
-  log(`  已移入回收站 ${ok} 个${skip ? '，跳过 ' + skip + ' 个' : ''}；源码 / data / 官网文件未动`);
+  log(`  合计移入回收站 ${ok} 个${skip ? '，跳过 ' + skip + ' 个' : ''}；源码 / data / 官网文件未动`);
 }
 
 // ---------------------------------------------------------------- main
