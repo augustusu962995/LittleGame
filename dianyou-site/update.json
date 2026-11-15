@@ -7,20 +7,20 @@
     "首页大卡片加了一层深底，背景再花也不会干扰标题与按钮的阅读"
   ],
   "url": "",
-  "size": 152993788,
+  "size": 153033409,
   "page": "https://gitee.com/one1eno/dianyou/releases",
-  "name": "dianyou-1.19.0-win64.zip",
-  "sha256": "d8e75ff220ac149411af15cad7e1888432b0f22657650b2fcd1cf1f226667f90",
+  "name": "dianyou-1.19.1-win64.zip",
+  "sha256": "6b3d8b2954473e094ce791dfbebeef1f2fe7218ff94be945a8eecaeae2ba9fe9",
   "parts": [
     {
-      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.0/dianyou-1.19.0-win64.zip.part1",
+      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.1/dianyou-1.19.1-win64.zip.part1",
       "size": 94371840,
-      "sha256": "40153911edebfa38f765ad904acd3b31baa850ec350afeb98c6de4c3066b9aab"
+      "sha256": "c99a823b80df4010b059e911c96e9a80d7fad107bd2c99b866a2d11ec9b71724"
     },
     {
-      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.0/dianyou-1.19.0-win64.zip.part2",
-      "size": 58621948,
-      "sha256": "c1019865a9a4a6b03f551ca3ae3415064f2fd7d4062aaa23f3056a90f68c14a1"
+      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.1/dianyou-1.19.1-win64.zip.part2",
+      "size": 58661569,
+      "sha256": "034cbe1432b126898a8bd7164b7d634e28d6ba87dc56f70c03e1f9030980d389"
     }
   ]
 }
