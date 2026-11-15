@@ -8,6 +8,7 @@
  *   node build/publish-gitee.js 1.18.5 --dry           # 只打印要做什么（含本地清理清单）
  *   node build/publish-gitee.js 1.18.5 --no-push       # 不推源码（只发 Release）
  *   node build/publish-gitee.js 1.18.5 --purge-local   # 连本次安装包也清掉，本地零留存
+ *   node build/publish-gitee.js 1.18.5 --clean-only     # 不发版，只把本地历史版本包移入回收站
  *
  * 本地留存策略：发版成功后自动把「历史版本包」移入回收站，只保留本次安装包和分卷；
  * 加 --purge-local 则连本次一起清。源码、data、官网文件、D:\点游 一律不动。
@@ -38,6 +39,7 @@ const skipBuild = args.includes('--skip-build');
 const dry = args.includes('--dry');
 const noPush = args.includes('--no-push');
 const purgeLocal = args.includes('--purge-local');
+const cleanOnly = args.includes('--clean-only');
 const PART_SIZE = 90 * 1024 * 1024; // 每卷 90MB，给 100MB 上限留余量
 
 function die(msg) { console.error('✖ ' + msg); process.exit(1); }
@@ -437,6 +439,11 @@ function cleanLocalArtifacts(version, purge) {
 
 // ---------------------------------------------------------------- main
 async function main() {
+  if (cleanOnly) {
+    log(`=== 只清理本地历史版本（${purgeLocal ? '本地零留存' : '保留 v' + version + ' 当前包'}）===`);
+    cleanLocalArtifacts(version, purgeLocal);
+    return;
+  }
   const { owner, repo } = dry ? { owner: conf.owner || '(你的用户名)', repo: conf.repo || 'dianyou' } : ensureRepo();
   log(`\n=== 点游 v${version} → Gitee ${owner}/${repo} ===`);
 
