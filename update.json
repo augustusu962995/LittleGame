@@ -1,27 +1,27 @@
 {
-  "version": "1.18.4",
+  "version": "1.18.5",
   "date": "2026-11-15",
   "notes": [
-    "点任何封面都先进详情，详情里再点「开始游戏」才启动；卡片上的一键播放键去掉了，键盘 Enter / 手柄确认键也一样只开详情",
-    "找封面加了必应图片兜底：Steam 名称库和图库都没有时，直接搜一张竖版海报回来（re9、dilaolieshou 这类乱名字 3~5 秒出图）",
-    "必应排在 Steam 搜索接口前面：国内 Steam 搜索连不上，先等它只会白等十几秒",
-    "详情页保留「AppID 补图」：搜不准时填一串数字就能取回官方海报"
+    "更新源从腾讯云 COS 迁到 Gitee：以后版本都在 Gitee 发布，官网下载按钮也指向 Gitee 发行版页，免费无需登录",
+    "设置 → 检查更新支持分卷自动下载：Gitee 单附件限 100MB，安装包切成 2 卷，客户端逐卷下载、校验大小并自动合成完整 zip",
+    "修正 Gitee 下载页地址：/releases/latest 会跳去下载源码包，官网和更新提示统一改指 /releases 附件列表页",
+    "仓库已设为公开，两个分卷、merge.bat、下载说明都可以匿名直接下载"
   ],
   "url": "",
-  "size": 152687532,
+  "size": 153708894,
   "page": "https://gitee.com/one1eno/dianyou/releases",
-  "name": "dianyou-1.18.4-win64.zip",
-  "sha256": "9d9fe5a235f7f8b63e81784447d63416c923c12cfdd50bb834941c8cc3f2c954",
+  "name": "dianyou-1.18.5-win64.zip",
+  "sha256": "d628b110c55f7e38666dad8accd251778c83a43da1ce5eab0c3dd4f1289cd658",
   "parts": [
     {
-      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.18.4/dianyou-1.18.4-win64.zip.part1",
+      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.18.5/dianyou-1.18.5-win64.zip.part1",
       "size": 94371840,
-      "sha256": "9b16882edada3fa0e9311ed1d96dc3cf8d6a2c8fec39a070d832e151adf20f72"
+      "sha256": "6b28cf7019557035d65ab8200e7fd87a5046946df4d5aa4c5d97b05934e16157"
     },
     {
-      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.18.4/dianyou-1.18.4-win64.zip.part2",
-      "size": 58315692,
-      "sha256": "dbc9804f2c58a44791fafbeb984d4b67c4a7be236c80b59a9712f46f4dc662b4"
+      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.18.5/dianyou-1.18.5-win64.zip.part2",
+      "size": 59337054,
+      "sha256": "12c345d009b222c96261e713a6a2aebe2c614db1ffb00059992f96b086ace389"
     }
   ]
 }
