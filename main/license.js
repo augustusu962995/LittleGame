@@ -20,6 +20,11 @@ const path = require('path');
 const crypto = require('crypto');
 const cloud = require('./cloud');
 
+// Electron 用的是 BoringSSL，crypto.verify() 验 Ed25519 会直接返回 false，
+// 导致打包版永远判「未激活」。这里改用纯 JS 实现，签名与旧激活码完全兼容。
+let nacl = null;
+try { nacl = require('tweetnacl'); } catch { nacl = null; }
+
 function deviceName() {
   try { return String(os.hostname() || '').slice(0, 60) || null; } catch { return null; }
 }
@@ -224,6 +229,26 @@ function derivePem() {
   } catch { return null; }
 }
 
+/** SPKI 前缀 302a300506032b6570032100 之后的 32 字节就是原始公钥 */
+function pubKeyRaw() {
+  return Buffer.from(PK_Q.join('') + PK_R.join(''), 'hex');
+}
+
+/** Ed25519 验签：优先纯 JS，拿不到再退回 openssl 实现 */
+function edVerify(msg, sig) {
+  const m = Buffer.isBuffer(msg) ? msg : Buffer.from(msg);
+  const g = Buffer.isBuffer(sig) ? sig : Buffer.from(sig);
+  if (!m || !g || g.length !== 64) return false;
+  if (nacl) {
+    try {
+      return nacl.sign.detached.verify(new Uint8Array(m), new Uint8Array(g), new Uint8Array(pubKeyRaw()));
+    } catch { return false; }
+  }
+  const key = derivePem();
+  if (!key) return false;
+  try { return crypto.verify(null, m, key, g); } catch { return false; }
+}
+
 function verifyCode(code, email) {
   try {
     const [p64, s64] = String(code || '').trim().split('.');
@@ -234,10 +259,9 @@ function verifyCode(code, email) {
     if (email && payload.email && String(payload.email).toLowerCase() !== String(email).toLowerCase()) {
       return { ok: false, error: '激活码与注册邮箱不一致' };
     }
-    const keyPem = derivePem();
-    if (!keyPem) return { ok: false, error: '公钥校验组件缺失' };
-    const sigOk = crypto.verify(null, fromB64url(p64), keyPem, fromB64url(s64));
-    if (!sigOk) return { ok: false, error: '激活码签名无效（已篡改或伪造）' };
+    if (!edVerify(fromB64url(p64), fromB64url(s64))) {
+      return { ok: false, error: '激活码签名无效（已篡改或伪造）' };
+    }
     return { ok: true, email: payload.email || email, tier: payload.tier || 'full' };
   } catch (err) {
     return { ok: false, error: '激活码解析失败：' + err.message };
@@ -249,11 +273,7 @@ const stateCache = { dataDir: null, state: null };
 
 /** 完整性清单等内部签名复用同一把公钥 */
 function verifyDetached(data, sig) {
-  const key = derivePem();
-  if (!key) return false;
-  try {
-    return crypto.verify(null, Buffer.from(data), key, Buffer.from(sig));
-  } catch { return false; }
+  return edVerify(Buffer.from(data), Buffer.from(sig));
 }
 
 /**
@@ -292,7 +312,7 @@ function loadState(dataDir) {
     const lic = JSON.parse(fs.readFileSync(path.join(dataDir, 'license.key'), 'utf8'));
     if (lic && lic.code) {
       const v = verifyCode(lic.code, lic.email || st.email);
-      if (v.ok) { st.licensed = true; st.licenseEmail = v.email; }
+      if (v.ok) { st.licensed = true; st.licenseEmail = v.email; st.savedCode = lic.code; }
     }
   } catch { /* 未激活 */ }
   return st;

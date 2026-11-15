@@ -66,7 +66,7 @@ function main() {
   fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(appDir, 'package.json'));
 
   // 运行时依赖：koffi 原生窗口接管；bytenode 字节码加载；pinyin-pro 搜索用拼音索引
-  for (const rel of ['koffi', '@koromix', 'bytenode', 'pinyin-pro']) {
+  for (const rel of ['koffi', '@koromix', 'bytenode', 'pinyin-pro', 'tweetnacl']) {
     const src = path.join(ROOT, 'node_modules', rel);
     if (fs.existsSync(src)) copyDir(src, path.join(appDir, 'node_modules', rel));
   }
