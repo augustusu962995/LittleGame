@@ -11,20 +11,20 @@
     "性能：大面积毛玻璃降档、首页大卡不再实时模糊、卡片阴影精简，改善打开与滚动卡顿"
   ],
   "url": "",
-  "size": 152952488,
+  "size": 152993788,
   "page": "https://gitee.com/one1eno/dianyou/releases",
-  "name": "dianyou-1.18.6-win64.zip",
-  "sha256": "b9580b0dada06d3af2d4d911ef99c1b1d7acc220c755f76afa65837226097ae8",
+  "name": "dianyou-1.19.0-win64.zip",
+  "sha256": "d8e75ff220ac149411af15cad7e1888432b0f22657650b2fcd1cf1f226667f90",
   "parts": [
     {
-      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.18.6/dianyou-1.18.6-win64.zip.part1",
+      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.0/dianyou-1.19.0-win64.zip.part1",
       "size": 94371840,
-      "sha256": "efc9479ae6983ec81d9f7cea3a784c72de7abf62490c4879bdf59d520c413b9b"
+      "sha256": "40153911edebfa38f765ad904acd3b31baa850ec350afeb98c6de4c3066b9aab"
     },
     {
-      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.18.6/dianyou-1.18.6-win64.zip.part2",
-      "size": 58580648,
-      "sha256": "90dd14848c6eeb83817bc51821d944322a1de97dcb763f055f967d9fffb60cd9"
+      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.0/dianyou-1.19.0-win64.zip.part2",
+      "size": 58621948,
+      "sha256": "c1019865a9a4a6b03f551ca3ae3415064f2fd7d4062aaa23f3056a90f68c14a1"
     }
   ]
 }
