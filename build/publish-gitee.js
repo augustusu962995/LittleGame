@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
+const { fixSiteLinks } = require('./fix-site-links');
 
 const ROOT = path.join(__dirname, '..');
 const CONF_FILE = path.join(ROOT, '.gitee.json');
@@ -337,6 +338,7 @@ function writeManifest(info, rel, owner, repo) {
   s = s.replace(/https:\/\/gitee\.com\/[^"']*\/releases\/(?:latest|tag\/v[\d.]+|v[\d.]+)/g, rel.latest);
   s = s.replace(/https:\/\/[a-z0-9.-]+\.cos\.[a-z0-9-]+\.myqcloud\.com\/dianyou-[\d.]+-win64\.zip/g, rel.latest);
   fs.writeFileSync(html, s, 'utf8');
+  fixSiteLinks(SITE, log);
   log('  官网下载按钮 → ' + rel.latest);
   return partUrls;
 }
