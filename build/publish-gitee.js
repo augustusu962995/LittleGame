@@ -5,8 +5,13 @@
  *
  *   node build/publish-gitee.js 1.18.5                 # 打包 → 分卷 → 建 Release → 传附件 → 改清单 → 推仓库
  *   node build/publish-gitee.js 1.18.5 --skip-build    # 包已打好，只上传
- *   node build/publish-gitee.js 1.18.5 --dry           # 只打印要做什么
+ *   node build/publish-gitee.js 1.18.5 --dry           # 只打印要做什么（含本地清理清单）
  *   node build/publish-gitee.js 1.18.5 --no-push       # 不推源码（只发 Release）
+ *   node build/publish-gitee.js 1.18.5 --purge-local   # 连本次安装包也清掉，本地零留存
+ *
+ * 本地留存策略：发版成功后自动把「历史版本包」移入回收站，只保留本次安装包和分卷；
+ * 加 --purge-local 则连本次一起清。源码、data、官网文件、D:\点游 一律不动。
+ * --dry 只列清单不删。移入回收站而不是永久删除，随时可以还原。
  *
  * 配置在项目根目录 .gitee.json（已加进 .gitignore，绝不入库）：
  *   { "owner": "你的Gitee用户名", "repo": "dianyou", "token": "私人令牌", "branch": "master" }
@@ -32,6 +37,7 @@ const version = (args.find((a) => /^\d+\.\d+\.\d+$/.test(a)) || '').trim();
 const skipBuild = args.includes('--skip-build');
 const dry = args.includes('--dry');
 const noPush = args.includes('--no-push');
+const purgeLocal = args.includes('--purge-local');
 const PART_SIZE = 90 * 1024 * 1024; // 每卷 90MB，给 100MB 上限留余量
 
 function die(msg) { console.error('✖ ' + msg); process.exit(1); }
@@ -368,6 +374,67 @@ function pushCode(owner, repo) {
   run(['remote', 'add', 'origin', `https://gitee.com/${owner}/${repo}.git`]);
 }
 
+// ---------------------------------------------------------------- 本地历史版本清理
+/** 只收集脚本自己产出的版本包；绝不碰源码 / data / 官网文件 / D:\点游。 */
+function collectLocalArtifacts(version, purge) {
+  const out = [];
+  const add = (p) => {
+    try {
+      const st = fs.statSync(p);
+      if (st.isFile()) out.push({ file: p, size: st.size });
+    } catch { /* noop */ }
+  };
+  // 1) D:/ 根目录的历史安装包（文件名严格匹配，别的一律不碰）
+  const currentZip = `dianyou-${version}-win64.zip`;
+  try {
+    for (const f of fs.readdirSync('D:/')) {
+      if (!/^dianyou-\d+\.\d+\.\d+-win64\.zip$/i.test(f)) continue;
+      if (!purge && f === currentZip) continue; // 默认保留本次安装包
+      add(path.join('D:/', f));
+    }
+  } catch { /* D 盘不可读就跳过 */ }
+  // 2) COS 时代留下的 old-releases 归档
+  const oldDir = path.join(ROOT, 'old-releases');
+  if (fs.existsSync(oldDir)) {
+    for (const f of fs.readdirSync(oldDir)) add(path.join(oldDir, f));
+  }
+  // 3) 官网旧上传包
+  add(path.join(ROOT, 'dianyou-site-上传包.zip'));
+  // 4) 本地零留存时，连本次分卷一起清（Gitee 上都有）
+  if (purge) {
+    try {
+      for (const f of fs.readdirSync(OUT_DIR)) add(path.join(OUT_DIR, f));
+    } catch { /* noop */ }
+  }
+  return out;
+}
+
+/** 用 Windows 回收站 API，EncodedCommand 避免中文路径编码问题；宁可跳过也不永久删。 */
+function toTrash(p) {
+  const win = p.replace(/\//g, '\\');
+  const ps = 'Add-Type -AssemblyName Microsoft.VisualBasic; ' +
+    `[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('${win.replace(/'/g, "''")}','OnlyErrorDialogs','SendToRecycleBin')`;
+  const encoded = Buffer.from(ps, 'utf16le').toString('base64');
+  try {
+    execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
+      { stdio: 'ignore', timeout: 30000 });
+    return !fs.existsSync(p);
+  } catch { return false; }
+}
+
+function cleanLocalArtifacts(version, purge) {
+  const list = collectLocalArtifacts(version, purge);
+  if (!list.length) { log('  本地没有历史版本产物'); return; }
+  const mb = list.reduce((a, b) => a + b.size, 0) / 1048576;
+  log(`\n▶ 清理本地历史版本：${list.length} 个文件 / ${mb.toFixed(0)} MB（移入回收站，可还原）…`);
+  let ok = 0; let skip = 0;
+  for (const it of list) {
+    if (toTrash(it.file)) ok += 1;
+    else { skip += 1; log('  跳过（未能移入回收站）：' + it.file); }
+  }
+  log(`  已移入回收站 ${ok} 个${skip ? '，跳过 ' + skip + ' 个' : ''}；源码 / data / 官网文件未动`);
+}
+
 // ---------------------------------------------------------------- main
 async function main() {
   const { owner, repo } = dry ? { owner: conf.owner || '(你的用户名)', repo: conf.repo || 'dianyou' } : ensureRepo();
@@ -387,6 +454,10 @@ async function main() {
     log('  1. 创建 Release v' + version + '，上传 ' + (info.count + 2) + ' 个附件');
     log('  2. 官网按钮 → https://gitee.com/' + owner + '/' + repo + '/releases');
     log('  3. 写 update.json（parts ' + info.count + ' 卷）+ 推源码');
+    const trashList = collectLocalArtifacts(version, purgeLocal);
+    const trashMB = (trashList.reduce((a, b) => a + b.size, 0) / 1048576).toFixed(0);
+    log(`  4. 清理本地历史版本 ${trashList.length} 个文件 / ${trashMB} MB（移入回收站，可还原）`);
+    for (const t of trashList) log('     ' + t.file);
     return;
   }
 
@@ -410,6 +481,7 @@ async function main() {
   log('  更新清单（客户端读）：https://gitee.com/' + owner + '/' + repo + '/raw/' + branch + '/update.json');
   log('  分卷：' + parts.map((p) => (p.size / 1048576).toFixed(0) + 'MB').join(' + '));
   log('\n  记得把官网重新发布一次（按钮已固定指向 /releases 列表页，以后不用再改）。');
+  cleanLocalArtifacts(version, purgeLocal);
 }
 
 main().catch((err) => die(err && err.message ? err.message : String(err)));
