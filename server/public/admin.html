@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>点游 · 开码台</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --line:#e5e7eb; --text:#15181d; --sub:#626b78;
+    --brand:#d9482f; --brand-soft:#fdf1ee; --ok:#12805c; --ok-soft:#e9f7f1; --warn:#b26a00; --warn-soft:#fdf4e3;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 22px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+  header h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.2px}
+  header .dot{width:8px;height:8px;border-radius:50%;background:var(--brand)}
+  header .sp{flex:1}
+  header input{width:260px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:#fff}
+  main{max-width:1120px;margin:0 auto;padding:20px 22px 60px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .stat b{display:block;font-size:24px;font-weight:700;line-height:1.2}
+  .stat span{color:var(--sub);font-size:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+  .card h2{font-size:14px;margin:0 0 12px;font-weight:650}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px}
+  input,select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:#fff;font-family:inherit}
+  input[type=number]{width:92px}
+  button{padding:8px 14px;border:0;border-radius:8px;background:var(--brand);color:#fff;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+  button:hover{filter:brightness(.95)}
+  button.ghost{background:#fff;color:var(--text);border:1px solid var(--line);font-weight:500}
+  button.mini{padding:4px 9px;font-size:12px;border-radius:6px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--sub);font-weight:600;font-size:12px;background:#fbfbfc}
+  tbody tr:hover{background:#fcfcfd}
+  code{font-family:ui-monospace,Consolas,monospace;font-size:13px;letter-spacing:.4px}
+  .tag{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600}
+  .tag.ok{background:var(--ok-soft);color:var(--ok)}
+  .tag.off{background:#f1f2f4;color:var(--sub)}
+  .tag.warn{background:var(--warn-soft);color:var(--warn)}
+  .muted{color:var(--sub)}
+  .hide{display:none}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#15181d;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:.2s}
+  .toast.show{opacity:1}
+  .out{background:#0f1115;color:#e8ebef;padding:12px 14px;border-radius:10px;font-family:ui-monospace,Consolas,monospace;font-size:13px;white-space:pre-wrap;margin-top:12px}
+</style>
+</head>
+<body>
+<header>
+  <span class="dot"></span>
+  <h1>点游 · 开码台</h1>
+  <span class="sp"></span>
+  <input id="token" type="password" placeholder="管理口令（服务端启动时会打印）" />
+  <button id="loginBtn">进入</button>
+</header>
+
+<main>
+  <div id="loginTip" class="card">
+    <h2>先输入管理口令</h2>
+    <p class="muted" style="margin:0">口令在服务端启动日志里，也可以看 <code>server/config.json</code> 的 <code>adminToken</code>。</p>
+  </div>
+
+  <div id="app" class="hide">
+    <div class="stats" id="stats"></div>
+
+    <div class="card">
+      <h2>生成兑换码</h2>
+      <div class="row">
+        <div><label>数量</label><input id="count" type="number" value="10" min="1" max="200" /></div>
+        <div><label>可绑定设备数</label><input id="maxDev" type="number" value="1" min="1" max="10" /></div>
+        <div><label>有效期</label>
+          <select id="expires">
+            <option value="">永久</option>
+            <option value="30">30 天</option>
+            <option value="90">90 天</option>
+            <option value="365">1 年</option>
+          </select>
+        </div>
+        <div style="flex:1;min-width:180px"><label>备注（批次 / 渠道）</label><input id="note" placeholder="例如：闲鱼渠道 11 月" style="width:100%" /></div>
+        <button id="genBtn">生成</button>
+        <button class="ghost" id="copyAllBtn">复制全部</button>
+      </div>
+      <div id="genOut" class="out hide"></div>
+    </div>
+
+    <div class="card">
+      <h2>兑换码 <span class="muted" id="codeCount"></span></h2>
+      <div style="overflow:auto;max-height:420px">
+        <table>
+          <thead><tr><th>兑换码</th><th>设备</th><th>已用</th><th>批次</th><th>备注</th><th>状态</th><th>创建</th><th></th></tr></thead>
+          <tbody id="codeRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>用户</h2>
+      <div style="overflow:auto;max-height:420px">
+        <table>
+          <thead><tr><th>ID</th><th>邮箱</th><th>设备</th><th>授权</th><th>注册</th><th>最近登录</th><th>状态</th><th></th></tr></thead>
+          <tbody id="userRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>最近授权记录</h2>
+      <div style="overflow:auto;max-height:420px">
+        <table>
+          <thead><tr><th>时间</th><th>邮箱</th><th>兑换码</th><th>机器码</th><th>状态</th><th></th></tr></thead>
+          <tbody id="actRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let TOKEN = localStorage.getItem('dianyou_admin_token') || '';
+let lastGenerated = [];
+
+function toast(msg, bad) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.style.background = bad ? '#a4262c' : '#15181d';
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+async function api(path, opts) {
+  const o = opts || {};
+  const r = await fetch(path, {
+    method: o.method || 'GET',
+    headers: Object.assign({ 'content-type': 'application/json', 'x-admin-token': TOKEN }, o.headers),
+    body: o.body ? JSON.stringify(o.body) : undefined
+  });
+  const j = await r.json().catch(() => ({ ok: false, error: '返回内容无法解析' }));
+  if (!r.ok || j.ok === false) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+
+const fmt = (ms) => {
+  if (!ms) return '-';
+  const d = new Date(Number(ms));
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getMonth() + 1 + '/' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+};
+
+async function login() {
+  TOKEN = $('token').value.trim();
+  if (!TOKEN) return toast('先填管理口令', true);
+  try {
+    await api('/api/admin/login', { method: 'POST', body: { token: TOKEN } });
+    localStorage.setItem('dianyou_admin_token', TOKEN);
+    $('loginTip').classList.add('hide');
+    $('app').classList.remove('hide');
+    await refresh();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function refresh() {
+  try {
+    const d = await api('/api/admin/overview');
+    const s = d.stats;
+    $('stats').innerHTML = [
+      ['用户', s.users], ['在线设备', s.devices], ['兑换码', s.codes],
+      ['已核销', s.codesUsed], ['有效授权', s.activations]
+    ].map(([k, v]) => '<div class="stat"><b>' + v + '</b><span>' + k + '</span></div>').join('');
+
+    $('codeCount').textContent = '（' + d.codes.length + '）';
+    $('codeRows').innerHTML = d.codes.map((c) => {
+      const st = c.revoked ? '<span class="tag off">已作废</span>'
+        : (Number(c.used) >= c.max_devices ? '<span class="tag warn">已用完</span>' : '<span class="tag ok">可用</span>');
+      return '<tr><td><code>' + c.display + '</code></td><td>' + c.max_devices + '</td><td>' + c.used + '</td>'
+        + '<td class="muted">' + (c.batch || '-') + '</td><td class="muted">' + (c.note || '-') + '</td>'
+        + '<td>' + st + '</td><td class="muted">' + fmt(c.created_at) + '</td>'
+        + '<td>' + (c.revoked ? '' : '<button class="mini ghost" data-revoke-code="' + c.display + '">作废</button>') + '</td></tr>';
+    }).join('') || '<tr><td colspan="8" class="muted">还没有兑换码</td></tr>';
+
+    $('userRows').innerHTML = d.users.map((u) => (
+      '<tr><td>' + u.id + '</td><td>' + u.email + '</td><td>' + u.device_count + '</td><td>' + u.activation_count + '</td>'
+      + '<td class="muted">' + fmt(u.created_at) + '</td><td class="muted">' + fmt(u.last_login_at) + '</td>'
+      + '<td>' + (u.status === 'active' ? '<span class="tag ok">正常</span>' : '<span class="tag off">停用</span>') + '</td>'
+      + '<td><button class="mini ghost" data-pwd="' + u.id + '" data-email="' + u.email + '">改密</button> '
+      + '<button class="mini ghost" data-user="' + u.id + '" data-status="' + (u.status === 'active' ? 'banned' : 'active') + '">'
+      + (u.status === 'active' ? '停用' : '恢复') + '</button></td></tr>'
+    )).join('') || '<tr><td colspan="8" class="muted">还没有用户</td></tr>';
+
+    $('actRows').innerHTML = d.activations.map((a) => (
+      '<tr><td class="muted">' + fmt(a.created_at) + '</td><td>' + a.email + '</td><td><code>' + a.code_display + '</code></td>'
+      + '<td class="muted">' + a.machine_id + '</td>'
+      + '<td>' + (a.revoked ? '<span class="tag off">已吊销</span>' : '<span class="tag ok">有效</span>') + '</td>'
+      + '<td>' + (a.revoked ? '' : '<button class="mini ghost" data-revoke-act="' + a.id + '">吊销</button>') + '</td></tr>'
+    )).join('') || '<tr><td colspan="6" class="muted">还没有授权记录</td></tr>';
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+$('loginBtn').addEventListener('click', login);
+$('token').addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
+
+$('genBtn').addEventListener('click', async () => {
+  try {
+    const body = {
+      count: Number($('count').value) || 1,
+      maxDevices: Number($('maxDev').value) || 1,
+      note: $('note').value.trim(),
+      expiresDays: $('expires').value ? Number($('expires').value) : null
+    };
+    const r = await api('/api/admin/codes', { method: 'POST', body });
+    lastGenerated = r.codes.map((c) => c.display);
+    $('genOut').classList.remove('hide');
+    $('genOut').textContent = '已生成 ' + lastGenerated.length + ' 个：\n' + lastGenerated.join('\n');
+    toast('已生成 ' + lastGenerated.length + ' 个兑换码');
+    refresh();
+  } catch (e) { toast(e.message, true); }
+});
+
+$('copyAllBtn').addEventListener('click', async () => {
+  if (!lastGenerated.length) return toast('先点上面的「生成」', true);
+  await navigator.clipboard.writeText(lastGenerated.join('\n')).catch(() => {});
+  toast('已复制 ' + lastGenerated.length + ' 个');
+});
+
+document.addEventListener('click', async (e) => {
+  const t = e.target;
+  if (t.dataset.revokeCode) {
+    if (!confirm('作废 ' + t.dataset.revokeCode + '？已用它激活的设备会一起吊销。')) return;
+    try { await api('/api/admin/codes/revoke', { method: 'POST', body: { code: t.dataset.revokeCode } }); toast('已作废'); refresh(); }
+    catch (err) { toast(err.message, true); }
+  }
+  if (t.dataset.pwd) {
+    const pwd = prompt('给 ' + t.dataset.email + ' 设置新密码（至少 6 位，用户要用它重新登录）：');
+    if (!pwd) return;
+    try { await api('/api/admin/users/password', { method: 'POST', body: { id: Number(t.dataset.pwd), password: pwd } }); toast('密码已重置，旧登录全部下线'); }
+    catch (err) { toast(err.message, true); }
+  }
+  if (t.dataset.user) {
+    try { await api('/api/admin/users/status', { method: 'POST', body: { id: Number(t.dataset.user), status: t.dataset.status } }); toast('已更新'); refresh(); }
+    catch (err) { toast(err.message, true); }
+  }
+  if (t.dataset.revokeAct) {
+    if (!confirm('吊销这条授权？该设备下次联网会失效。')) return;
+    try { await api('/api/admin/activations/revoke', { method: 'POST', body: { id: Number(t.dataset.revokeAct) } }); toast('已吊销'); refresh(); }
+    catch (err) { toast(err.message, true); }
+  }
+});
+
+if (TOKEN) { $('token').value = TOKEN; login(); }
+</script>
+</body>
+</html>

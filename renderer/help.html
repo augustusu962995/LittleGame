@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<title>按键说明</title>
+<style>
+  :root {
+    --bg: #0b0b10;
+    --panel: rgba(255, 255, 255, 0.045);
+    --line: rgba(255, 255, 255, 0.1);
+    --text: #f4f0e8;
+    --muted: #9a958c;
+    --gold: #e8c37a;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
+    font-family: "Microsoft YaHei UI", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased; user-select: none;
+  }
+  body { display: flex; flex-direction: column; }
+  header {
+    display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 12px 0 16px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(255,255,255,.04), transparent);
+    -webkit-app-region: drag;
+  }
+  .mark {
+    width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+    font-size: 14px; font-weight: 800; color: #14110b;
+    background: linear-gradient(140deg, #fbeecb, #e8c37a 60%, #cf9f5a);
+  }
+  header b { font-size: 13px; letter-spacing: .4px; }
+  header span { font-size: 10.5px; color: var(--muted); }
+  .spacer { flex: 1; }
+  .x {
+    width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center;
+    color: var(--muted); font-size: 17px; -webkit-app-region: no-drag;
+  }
+  .x:hover { background: rgba(255,255,255,.07); color: #fff; }
+  main {
+    flex: 1; overflow-y: auto; padding: 16px 18px 20px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 14px 16px 12px;
+  }
+  .card h3 {
+    margin: 0 0 10px; font-size: 12px; letter-spacing: 1.6px; color: var(--gold);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card h3 em { font-style: normal; font-size: 10px; color: var(--muted); letter-spacing: .5px; }
+  .rows { display: flex; flex-direction: column; gap: 7px; }
+  .row { display: flex; align-items: center; gap: 10px; font-size: 12px; color: rgba(255,255,255,.8); }
+  .row .k { flex: 0 0 132px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .row .d { color: var(--muted); font-size: 11.5px; }
+  kbd {
+    font-family: inherit; font-size: 10px; font-weight: 700; line-height: 1;
+    padding: 4px 6px; border-radius: 5px; color: rgba(255,255,255,.9);
+    background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.16);
+    border-bottom-width: 2px; white-space: nowrap;
+  }
+  .pad-card { grid-column: 1 / -1; display: flex; gap: 18px; align-items: center; }
+  .pad-wrap { flex: 0 0 300px; }
+  .pad-note { flex: 1; font-size: 12px; line-height: 1.9; color: var(--muted); }
+  .pad-note b { color: var(--text); }
+  .btns { display: flex; gap: 8px; margin-top: 8px; }
+  .dot {
+    display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+    font-size: 10px; font-weight: 800; color: #14110b; background: var(--gold);
+  }
+  .dot.b { background: #e0574f; color: #fff; }
+  .dot.x { background: #4f9de0; color: #fff; }
+  .dot.y { background: #7fc37f; color: #10200f; }
+  .pad-cfg {
+    margin: 10px 0 0; font-size: 11px; line-height: 1.7; color: var(--muted);
+    border-top: 1px solid rgba(255,255,255,.07); padding-top: 9px;
+  }
+  .pad-cfg b { color: var(--gold); }
+  footer {
+    display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+    border-top: 1px solid var(--line); font-size: 11px; color: var(--muted);
+  }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } .pad-card { flex-direction: column; } }
+</style>
+</head>
+<body>
+  <header>
+    <span class="mark">点</span>
+    <b>按键说明</b>
+    <span>键盘与手柄 · 随时可以打开</span>
+    <div class="spacer"></div>
+    <button class="x" id="close" title="关闭">×</button>
+  </header>
+
+  <main>
+    <section class="card">
+      <h3>键盘 · 点游界面 <em>KEYBOARD</em></h3>
+      <div class="rows">
+        <div class="row"><span class="k"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></span><span class="d">移动焦点</span></div>
+        <div class="row"><span class="k"><kbd>Enter</kbd></span><span class="d">启动游戏 / 确认</span></div>
+        <div class="row"><span class="k"><kbd>Esc</kbd></span><span class="d">返回上一层</span></div>
+        <div class="row"><span class="k"><kbd>F</kbd></span><span class="d">收藏当前游戏</span></div>
+        <div class="row"><span class="k"><kbd>I</kbd></span><span class="d">打开游戏详情</span></div>
+        <div class="row"><span class="k"><kbd>/</kbd></span><span class="d">搜索游戏</span></div>
+        <div class="row"><span class="k"><kbd>F10</kbd></span><span class="d">客厅 / 电视模式</span></div>
+        <div class="row"><span class="k"><kbd>F11</kbd></span><span class="d">全屏切换</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>键盘 · 游戏中 <em>IN GAME</em></h3>
+      <div class="rows">
+        <div class="row"><span class="k"><kbd>Alt</kbd><kbd>Q</kbd></span><span class="d">退出游戏，返回点游</span></div>
+        <div class="row"><span class="k"><kbd>F11</kbd></span><span class="d">全屏切换</span></div>
+        <div class="row"><span class="k"><kbd>Esc</kbd></span><span class="d">退出游戏，返回点游</span></div>
+      </div>
+      <p style="margin:10px 0 0;font-size:11.5px;line-height:1.8;color:var(--muted)">
+        其余按键全部交给模拟器。RetroArch 默认 <kbd>F1</kbd> 打开模拟器菜单，
+        可在里面保存进度、切换核心、设置手柄。
+      </p>
+    </section>
+
+    <section class="card">
+      <h3>手柄 · 点游界面 <em>GAMEPAD</em></h3>
+      <div class="rows">
+        <div class="row"><span class="k"><kbd>十字键 / 左摇杆</kbd></span><span class="d">移动焦点</span></div>
+        <div class="row"><span class="k"><span class="dot" data-dot="confirm">A</span></span><span class="d">启动 / 确认</span></div>
+        <div class="row"><span class="k"><span class="dot" data-dot="cancel">B</span></span><span class="d">返回上一层</span></div>
+        <div class="row"><span class="k"><span class="dot" data-dot="home">Y</span></span><span class="d">随时返回主页面</span></div>
+        <div class="row"><span class="k"><kbd>LB</kbd><kbd>RB</kbd></span><span class="d">切换顶部标签</span></div>
+        <div class="row"><span class="k"><kbd>LT</kbd><kbd>RT</kbd></span><span class="d">翻页</span></div>
+        <div class="row"><span class="k"><kbd>右摇杆</kbd></span><span class="d">滚动列表</span></div>
+        <div class="row"><span class="k"><kbd>L3</kbd><kbd>R3</kbd></span><span class="d">聚焦搜索框 / 收藏</span></div>
+        <div class="row"><span class="k"><kbd>Start</kbd></span><span class="d">打开设置</span></div>
+      </div>
+      <p class="pad-cfg" id="padConfig">ABXY 布局可按你的手柄调整：设置 → 手柄 → ABXY 布局。</p>
+    </section>
+
+    <section class="card">
+      <h3>手柄 · 游戏中 <em>EMULATOR</em></h3>
+      <p style="margin:0;font-size:12px;line-height:1.9;color:rgba(255,255,255,.78)">
+        游戏运行时，<b>整个手柄交给模拟器</b>，点游不抢按键，所以在游戏里按 Start / B
+        只会作用于模拟器，不会弹出点游的设置。
+      </p>
+      <p style="margin:8px 0 0;font-size:11.5px;line-height:1.85;color:var(--muted)">
+        要改游戏内手柄按键，请打开模拟器自己的输入设置：<br>
+        · RetroArch：<kbd>F1</kbd> → 设置 → 输入 → 端口 1 绑定<br>
+        · DuckStation / PCSX2 / PPSSPP：各自的「控制器 / 手柄」设置页<br>
+        如果某个模拟器读不到手柄，到 设置 → 外观 → 手柄 关闭「手柄导航」再试。
+      </p>
+    </section>
+
+    <section class="card pad-card">
+      <div class="pad-wrap">
+        <svg viewBox="0 0 300 168" width="100%" height="auto" aria-label="手柄按键示意图">
+          <defs>
+            <linearGradient id="pg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#2a2a34"/><stop offset="1" stop-color="#15151c"/>
+            </linearGradient>
+          </defs>
+          <path d="M62 46c18-12 158-12 176 0 20 14 34 76 18 90-16 14-38-8-52-24H96c-14 16-36 38-52 24-16-14-2-76 18-90z"
+                fill="url(#pg)" stroke="rgba(255,255,255,.16)" stroke-width="1.5"/>
+          <rect x="86" y="70" width="34" height="10" rx="5" fill="#3a3a46"/>
+          <rect x="98" y="58" width="10" height="34" rx="5" fill="#3a3a46"/>
+          <circle cx="200" cy="82" r="26" fill="rgba(0,0,0,.25)" stroke="rgba(255,255,255,.08)"/>
+          <circle cx="200" cy="66" r="9" fill="#d9b45e"/><text id="svN" x="200" y="70" font-size="9" text-anchor="middle" fill="#10200f" font-weight="700">Y</text>
+          <circle cx="200" cy="98" r="9" fill="#d9b45e"/><text id="svS" x="200" y="102" font-size="9" text-anchor="middle" fill="#fff" font-weight="700">B</text>
+          <circle cx="184" cy="82" r="9" fill="#5a5a68"/><text id="svW" x="184" y="86" font-size="9" text-anchor="middle" fill="#fff" font-weight="700">X</text>
+          <circle cx="216" cy="82" r="9" fill="#d9b45e"/><text id="svE" x="216" y="86" font-size="9" text-anchor="middle" fill="#14110b" font-weight="700">A</text>
+          <rect x="76" y="44" width="44" height="9" rx="4.5" fill="#3a3a46"/>
+          <rect x="180" y="44" width="44" height="9" rx="4.5" fill="#3a3a46"/>
+          <text x="98" y="41" font-size="9" text-anchor="middle" fill="#9a958c">LT</text>
+          <text x="202" y="41" font-size="9" text-anchor="middle" fill="#9a958c">RT</text>
+          <rect x="76" y="34" width="44" height="9" rx="4.5" fill="#2f2f39"/>
+          <rect x="180" y="34" width="44" height="9" rx="4.5" fill="#2f2f39"/>
+          <text x="98" y="31" font-size="9" text-anchor="middle" fill="#9a958c">LB</text>
+          <text x="202" y="31" font-size="9" text-anchor="middle" fill="#9a958c">RB</text>
+          <rect x="136" y="62" width="18" height="8" rx="4" fill="#3a3a46"/>
+          <rect x="146" y="62" width="8" height="18" rx="4" fill="#3a3a46"/>
+          <text x="145" y="92" font-size="8" text-anchor="middle" fill="#9a958c">左摇杆</text>
+          <text x="145" y="122" font-size="8" text-anchor="middle" fill="#9a958c">Start</text>
+          <rect x="132" y="108" width="26" height="8" rx="4" fill="#3a3a46"/>
+        </svg>
+      </div>
+      <div class="pad-note">
+        <b>上手顺序建议：</b><br>
+        1. 用十字键 / 左摇杆选游戏，<span id="noteConfirm">A</span> 启动；<br>
+        2. 游戏中按 <kbd>Alt</kbd><kbd>Q</kbd> 或点顶部「返回游戏库」回来；<br>
+        3. 想调画面、金手指、重开，用游戏顶部那条操作栏；<br>
+        4. 手柄没反应：先在点游界面确认 <span id="noteHome">Y</span> / <span id="noteConfirm2">A</span> 能用，再检查模拟器自己的输入设置。
+      </div>
+    </section>
+  </main>
+
+  <footer>提示：这份说明也可以从首页右上角的「?」或游戏顶部条的「按键」随时打开。</footer>
+
+  <script>
+    document.getElementById('close').addEventListener('click', () => window.close());
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.close(); });
+
+    /* 主进程会把手柄布局当作 query 传进来，这里把字母和文案刷成实际生效的那套。
+       参数缺失时退回 Xbox 默认，保证这个页面单独打开也不会空着。 */
+    (function applyPadLayout() {
+      const q = new URLSearchParams(location.search);
+      const L = {
+        south: q.get('south') || 'A',
+        east: q.get('east') || 'B',
+        west: q.get('west') || 'X',
+        north: q.get('north') || 'Y'
+      };
+      const confirm = q.get('confirm') || 'A';
+      const cancel = q.get('cancel') || 'B';
+      const COLOR = { A: '#d9b45e', B: '#e0574f', X: '#4f9de0', Y: '#7fc37f' };
+      const INK = { A: '#14110b', B: '#fff', X: '#fff', Y: '#10200f' };
+      const DOTCLS = { A: '', B: 'b', X: 'x', Y: 'y' };
+
+      // 示意图：字母跟着布局走、颜色跟着字母走（和实体手柄一致）
+      const sv = { north: 'svN', south: 'svS', west: 'svW', east: 'svE' };
+      Object.entries(sv).forEach(([pos, id]) => {
+        const t = document.getElementById(id);
+        if (!t) return;
+        const letter = L[pos];
+        t.textContent = letter;
+        t.setAttribute('fill', INK[letter] || '#14110b');
+        const c = t.previousElementSibling;
+        if (c && c.tagName === 'circle') c.setAttribute('fill', COLOR[letter] || '#d9b45e');
+      });
+
+      // 列表里的圆点（home 固定叫 Y，它永远指「Y 这个字母」那颗键）
+      const dots = { confirm: confirm, cancel: cancel, home: 'Y' };
+      document.querySelectorAll('[data-dot]').forEach((el) => {
+        const letter = dots[el.dataset.dot];
+        if (!letter) return;
+        el.textContent = letter;
+        el.className = 'dot ' + (DOTCLS[letter] || '');
+      });
+
+      ['noteConfirm', 'noteConfirm2'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = confirm;
+      });
+      const nh = document.getElementById('noteHome');
+      if (nh) nh.textContent = 'Y';
+
+      const cfg = document.getElementById('padConfig');
+      if (cfg) {
+        cfg.innerHTML = `当前布局：下 <b>${L.south}</b> · 右 <b>${L.east}</b> · 左 <b>${L.west}</b> · 上 <b>${L.north}</b>，`
+          + `确认 <b>${confirm}</b>、返回 <b>${cancel}</b>。要换布局到 设置 → 手柄 → ABXY 布局。`;
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<title>按键提示</title>
+<style>
+  html, body {
+    margin: 0; height: 100%; background: transparent; overflow: hidden;
+    font-family: "Microsoft YaHei UI", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased; user-select: none;
+  }
+  body { display: grid; place-items: end end; padding: 6px; }
+  .hint {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 14px 9px 10px; border-radius: 14px; max-width: 100%;
+    background: linear-gradient(180deg, rgba(18, 18, 24, 0.95), rgba(10, 10, 14, 0.95));
+    border: 1px solid rgba(232, 195, 122, 0.26);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    color: #f4f0e8; white-space: nowrap;
+    animation: rise 0.35s cubic-bezier(0.22, 0.85, 0.24, 1);
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .brand {
+    flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+    font-size: 14px; font-weight: 800; color: #14110b;
+    background: linear-gradient(140deg, #fbeecb, #e8c37a 60%, #cf9f5a);
+    box-shadow: 0 4px 12px rgba(232, 195, 122, 0.28);
+  }
+  .txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .txt b {
+    font-size: 12px; font-weight: 700; letter-spacing: 0.3px;
+    max-width: 360px; overflow: hidden; text-overflow: ellipsis;
+  }
+  .txt span { font-size: 10px; color: rgba(255, 255, 255, 0.68); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .txt em { font-style: normal; font-size: 9.5px; color: rgba(255, 255, 255, 0.4); letter-spacing: 0.2px; }
+  kbd {
+    font-family: inherit; font-size: 9.5px; font-weight: 700; line-height: 1;
+    padding: 3px 5px; border-radius: 4px; color: rgba(255, 255, 255, 0.88);
+    background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.15);
+    border-bottom-width: 2px;
+  }
+</style>
+</head>
+<body>
+  <div class="hint">
+    <span class="brand">点</span>
+    <div class="txt">
+      <b id="name">游戏运行中</b>
+      <span><kbd>Alt</kbd><kbd>Q</kbd> 退出 · <kbd>F11</kbd> 全屏 · <kbd>F1</kbd> 模拟器菜单 · <kbd>Esc</kbd> 返回</span>
+      <em>手柄已交给模拟器 · 点顶部「按键」看完整手柄教程</em>
+    </div>
+  </div>
+  <script>
+    window.setHint = function (title) {
+      var el = document.getElementById('name');
+      if (el) el.textContent = title ? title : '游戏运行中';
+      var box = document.querySelector('.hint');
+      if (box) {
+        box.style.animation = 'none';
+        void box.offsetWidth;
+        box.style.animation = '';
+      }
+    };
+  </script>
+</body>
+</html>

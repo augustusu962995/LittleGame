@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' dyimg: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:;" />
+  <title>点游 · LittleGame</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ================= 启动动画 ================= -->
+  <div id="boot" class="boot">
+    <div class="boot-inner">
+      <div class="boot-mark">
+        <svg class="boot-logo" viewBox="0 0 120 120" aria-hidden="true">
+          <defs>
+            <linearGradient id="lgMark" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fff6e3" />
+              <stop offset="42%" stop-color="#e8c37a" />
+              <stop offset="100%" stop-color="#a6743a" />
+            </linearGradient>
+            <mask id="lgMark-m">
+              <g fill="#fff">
+                <rect x="15" y="46" width="90" height="27" rx="13.5" />
+                <circle cx="32" cy="67" r="19.5" />
+                <circle cx="88" cy="67" r="19.5" />
+              </g>
+              <circle cx="60" cy="38" r="11" fill="#000" />
+              <g fill="#000">
+                <rect x="27" y="60.5" width="22" height="6.4" rx="2.6" />
+                <rect x="34.8" y="52.7" width="6.4" height="22" rx="2.6" />
+                <circle cx="76.5" cy="58.5" r="4.4" />
+                <circle cx="87" cy="69.5" r="4.4" />
+                <circle cx="60" cy="64.5" r="6.4" />
+              </g>
+            </mask>
+          </defs>
+          <g mask="url(#lgMark-m)">
+            <rect width="120" height="120" fill="url(#lgMark)" />
+          </g>
+          <circle cx="60" cy="64.5" r="3" fill="#fff6e3" />
+        </svg>
+      </div>
+      <div class="boot-word">
+        <span>点</span><span>游</span>
+      </div>
+      <div class="boot-en">LittleGame</div>
+      <div class="boot-sub">拾起每一段游戏时光</div>
+      <div class="boot-bar"><i></i></div>
+    </div>
+  </div>
+
+  <!-- ================= 主界面 ================= -->
+  <div id="app" class="app is-hidden">
+    <div class="backdrop">
+      <div class="backdrop-img" id="backdropImg"></div>
+      <div class="backdrop-veil"></div>
+      <div class="backdrop-grain"></div>
+    </div>
+
+    <!-- 标题栏 -->
+    <header class="titlebar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 120 120" aria-hidden="true">
+          <defs>
+            <linearGradient id="lgBrand" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fff6e3" />
+              <stop offset="42%" stop-color="#e8c37a" />
+              <stop offset="100%" stop-color="#a6743a" />
+            </linearGradient>
+            <mask id="lgBrand-m">
+              <g fill="#fff">
+                <rect x="15" y="46" width="90" height="27" rx="13.5" />
+                <circle cx="32" cy="67" r="19.5" />
+                <circle cx="88" cy="67" r="19.5" />
+              </g>
+              <circle cx="60" cy="38" r="11" fill="#000" />
+              <g fill="#000">
+                <rect x="27" y="60.5" width="22" height="6.4" rx="2.6" />
+                <rect x="34.8" y="52.7" width="6.4" height="22" rx="2.6" />
+                <circle cx="76.5" cy="58.5" r="4.4" />
+                <circle cx="87" cy="69.5" r="4.4" />
+                <circle cx="60" cy="64.5" r="6.4" />
+              </g>
+            </mask>
+          </defs>
+          <g mask="url(#lgBrand-m)">
+            <rect width="120" height="120" fill="url(#lgBrand)" />
+          </g>
+          <circle cx="60" cy="64.5" r="3" fill="#fff6e3" />
+        </svg>
+        <div class="brand-text">
+          <b>点游</b>
+          <em>LITTLEGAME</em>
+        </div>
+      </div>
+
+      <nav class="tabs" id="tabs">
+        <button class="tab is-active" data-view="home">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.6 12 4l8 6.6V20a1 1 0 0 1-1 1h-4.4v-6.2H9.4V21H5a1 1 0 0 1-1-1z"/></svg>
+          <span>首页</span>
+        </button>
+        <button class="tab" data-view="all">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.6" y="3.6" width="7" height="7" rx="1.9"/><rect x="13.4" y="3.6" width="7" height="7" rx="1.9"/><rect x="3.6" y="13.4" width="7" height="7" rx="1.9"/><rect x="13.4" y="13.4" width="7" height="7" rx="1.9"/></svg>
+          <span>全部游戏</span>
+        </button>
+        <button class="tab" data-view="recent">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.4V12l3.3 2"/></svg>
+          <span>最近</span>
+        </button>
+        <button class="tab" data-view="favorite">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.1l2.5 5.1 5.6.8-4.1 4 1 5.6-5-2.7-5 2.7 1-5.6-4.1-4 5.6-.8z"/></svg>
+          <span>收藏</span>
+        </button>
+      </nav>
+
+      <div class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>
+        <input id="searchInput" type="text" placeholder="搜索游戏、平台…" spellcheck="false" />
+        <kbd>/</kbd>
+      </div>
+
+      <div class="top-right">
+        <span class="clock" id="clock">--:--</span>
+        <button class="icon-btn" id="btnSettings" title="设置">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.11A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.54 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.11A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06A2 2 0 1 1 7.13 4.14l.06.06A1.7 1.7 0 0 0 9 4.54h.08A1.7 1.7 0 0 0 10.1 3V3a2 2 0 1 1 4 0v.11a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.46 9v.08A1.7 1.7 0 0 0 21 10.1h.11a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1.03z"/></svg>
+        </button>
+        <div class="win-btns">
+          <button class="win-btn" data-wa="minimize" title="最小化"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+          <button class="win-btn" data-wa="maximize" title="最大化"><svg viewBox="0 0 12 12"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1"/></svg></button>
+          <button class="win-btn danger" data-wa="close" title="关闭"><svg viewBox="0 0 12 12"><path d="M2.6 2.6l6.8 6.8M9.4 2.6l-6.8 6.8"/></svg></button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 平台侧栏 -->
+    <aside class="rail">
+      <div class="rail-scroll" id="railList"></div>
+      <div class="rail-foot">
+        <button class="rail-icon-btn" id="btnScan" title="重新扫描游戏">
+          <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 舞台 -->
+    <main class="stage" id="stage">
+      <!-- 首页：精选横幅 -->
+      <section class="hero" id="hero">
+        <div class="hero-art" id="heroArt"></div>
+        <div class="hero-fade"></div>
+        <div class="hero-mark" id="heroMark"></div>
+        <div class="hero-body">
+          <div class="hero-chips" id="heroChips"></div>
+          <h1 class="hero-title" id="heroTitle">点游</h1>
+          <div class="hero-meta" id="heroMeta"></div>
+          <div class="hero-actions">
+            <button class="btn primary lg" id="heroPlay">
+              <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>
+              开始游戏
+            </button>
+            <button class="btn ghost lg" id="heroDetail">游戏详情</button>
+            <button class="btn icon lg" id="heroFav" title="收藏">
+              <svg viewBox="0 0 24 24"><path d="M12 3.6l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 10l6.1-.9z"/></svg>
+            </button>
+            <button class="btn ghost lg shuttle" id="heroShuffle" title="换一个推荐">
+              <svg viewBox="0 0 24 24"><path d="M4 7h3l3 5 3-5h3"/><path d="M4 17h3l3-5 3 5h3"/><path d="M17 5l3 2-3 2M17 15l3 2-3 2"/></svg>
+              换一个
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 首页：内容 -->
+      <section class="home" id="home">
+        <div class="empty home-empty" id="homeEmpty" hidden>
+          <div class="empty-mark">点</div>
+          <p class="empty-title">还没有游戏</p>
+          <p class="empty-sub">把游戏放进 <code>GAME/平台名</code> 目录，然后点下面的按钮</p>
+          <button class="btn primary" id="homeScan">立即扫描</button>
+        </div>
+
+        <!-- v1.8 首页：顶部标题条 + 三列主卡片 + 底部横排 -->
+        <div id="homeDash">
+          <div class="home-head">
+            <div class="hh-brand">
+              <span class="hh-logo">点</span>
+              <div class="hh-titles">
+                <div class="hh-title">HOME <em>LITTLEGAME SYSTEM</em></div>
+                <div class="hh-sub">你的游戏库，一屏掌握</div>
+              </div>
+            </div>
+            <div class="hh-tools">
+              <button class="hh-round" data-act="scan" title="重新扫描游戏"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></button>
+              <button class="hh-round" data-act="fullscreen" title="全屏"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+              <button class="hh-round" data-act="living" title="客厅 / 电视模式"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M8 21h8M12 17.5V21"/></svg></button>
+              <button class="hh-round" data-act="sound" title="音效开关"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg></button>
+              <button class="hh-round" data-act="favorite" title="我的收藏"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 10l6.1-.9z"/></svg></button>
+              <button class="hh-round" data-act="help" title="键盘 / 手柄按键说明"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9"/><circle cx="12" cy="17" r="0.9" fill="currentColor" stroke="none"/></svg></button>
+              <button class="hh-round" data-act="settings" title="设置"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg></button>
+              <span class="hh-clock" id="homeClock">--:--</span>
+              <span class="hh-state"><i></i><span id="homeStateText">就绪</span></span>
+            </div>
+          </div>
+
+          <div class="home-grid">
+            <section class="hg-card hg-feature" id="hgFeature"></section>
+
+            <section class="hg-card hg-library">
+              <div class="hg-top">
+                <span class="hg-kicker">游戏库 · LIBRARY</span>
+                <button class="hg-round" data-act="all" title="全部游戏"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+              </div>
+              <div class="hg-number" id="hgTotal">0</div>
+              <div class="hg-caption" id="hgCaption">已收录游戏</div>
+              <div class="hg-sep"></div>
+              <div class="hg-kicker">最近加入</div>
+              <div class="hg-thumbs" id="hgThumbs"></div>
+            </section>
+
+            <section class="hg-card hg-quick">
+              <div class="hg-top"><span class="hg-kicker">快捷方式 · SHORTCUTS</span></div>
+              <div class="hg-quick-list" id="hgQuick"></div>
+            </section>
+          </div>
+
+          <div class="home-shelf">
+            <div class="shelf-head">
+              <span>快速开始</span><em>QUICK START</em>
+              <div style="flex:1"></div>
+              <button class="link-btn" data-act="shuffle">换一批 ↻</button>
+            </div>
+            <div class="shelf-row">
+              <div class="shelf-track" id="shelfTrack"></div>
+              <button class="shelf-rail" data-act="shuffle" title="换一批推荐"><span>我 要 推 荐</span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="row-block" id="blockRecent" hidden>
+          <div class="section-head">
+            <h2>继续游玩</h2>
+            <span class="count" id="recentCount"></span>
+            <div class="spacer"></div>
+            <button class="link-btn" data-goto="recent">查看全部 →</button>
+          </div>
+          <div class="row-track" id="rowRecent"></div>
+        </div>
+
+        <div class="row-block" id="blockFav" hidden>
+          <div class="section-head">
+            <h2>我的收藏</h2>
+            <span class="count" id="favCount"></span>
+            <div class="spacer"></div>
+            <button class="link-btn" data-goto="favorite">查看全部 →</button>
+          </div>
+          <div class="row-track" id="rowFav"></div>
+        </div>
+
+        <div class="row-block" id="blockNew">
+          <div class="section-head">
+            <h2 id="rowNewTitle">推荐给你</h2>
+            <span class="count" id="newCount"></span>
+            <div class="spacer"></div>
+            <button class="link-btn" id="btnReshuffle">换一批 ↻</button>
+            <button class="link-btn" data-goto="all">全部游戏 →</button>
+          </div>
+          <div class="row-track" id="rowNew"></div>
+        </div>
+
+        <div class="row-block" id="blockPlatforms" hidden>
+          <div class="section-head">
+            <h2>按平台</h2>
+            <span class="count" id="ptCount"></span>
+          </div>
+          <div class="pt-strip" id="ptStrip"></div>
+        </div>
+      </section>
+
+      <!-- 列表视图 -->
+      <section class="content" id="content" hidden>
+        <div class="section-head" id="contentHead">
+          <h2 id="sectionTitle">全部游戏</h2>
+          <span class="count" id="sectionCount"></span>
+          <div class="spacer"></div>
+          <div class="sorter" id="sorter">
+            <button class="sort-btn is-active" data-sort="title">名称</button>
+            <button class="sort-btn" data-sort="added">加入时间</button>
+            <button class="sort-btn" data-sort="playtime">游玩时长</button>
+            <button class="sort-btn" data-sort="lastPlayed">最近启动</button>
+          </div>
+        </div>
+        <div class="platform-page" id="platformPage" hidden></div>
+
+        <!-- v1.11 游戏大厅：标题条 + 平台标签 + 横版主视觉（底部规格条）+ 横排卡片 -->
+        <section class="hall" id="hall">
+          <header class="hall-head">
+            <div class="hall-heading">
+              <span class="hall-kicker" id="hallKicker">LIBRARY</span>
+              <h1 id="hallTitle">游戏大厅</h1>
+              <p id="hallSub">正在读取游戏库…</p>
+            </div>
+            <div class="hall-tools">
+              <div class="hall-sorter" id="hallSorter">
+                <button class="hall-sort is-active" data-sort="title">名称</button>
+                <button class="hall-sort" data-sort="lastPlayed">最近</button>
+                <button class="hall-sort" data-sort="playtime">时长</button>
+              </div>
+              <button class="hall-tool" id="hallLayout" title="切换展厅 / 网格封面墙">
+                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/></svg>
+                <span id="hallLayoutText">网格</span>
+              </button>
+              <button class="hall-tool" id="hallShuffle" title="换一个游戏放到主视觉">
+                <svg viewBox="0 0 24 24"><path d="M4 7h3l3 5 3-5h3"/><path d="M4 17h3l3-5 3 5h3"/><path d="M17 5l3 2-3 2M17 15l3 2-3 2"/></svg>
+                换一个
+              </button>
+            </div>
+          </header>
+
+          <nav class="hall-tabs" id="hallTabs"></nav>
+
+          <section class="hall-hero" id="hallHero">
+            <div class="hall-art" id="hallArt"></div>
+            <span class="hall-mark" id="hallMark">点</span>
+            <div class="hall-body">
+              <div class="hall-poster" id="hallPoster"></div>
+              <div class="hall-info">
+                <div class="hall-tags" id="hallTags"></div>
+                <h2 class="hall-name" id="hallName">—</h2>
+                <div class="hall-meta" id="hallMeta"></div>
+                <p class="hall-desc" id="hallDesc"></p>
+                <div class="hall-actions">
+                  <button class="btn primary lg" id="hallPlay">开始游戏</button>
+                  <button class="btn ghost lg" id="hallDetail">游戏详情</button>
+                  <button class="btn icon lg" id="hallFav" title="收藏">
+                    <svg viewBox="0 0 24 24"><path d="M12 3.6l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 10l6.1-.9z"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="hall-facts" id="hallFacts"></div>
+          </section>
+
+          <section class="hall-shelf" id="hallShelf">
+            <div class="hall-shelf-head">
+              <b>游戏列表</b>
+              <em id="hallShelfCount"></em>
+              <span class="hall-line"></span>
+              <button class="link-btn" id="hallMore">查看全部 →</button>
+            </div>
+            <div class="hall-row" id="hallRow"></div>
+          </section>
+        </section>
+
+        <div class="grid" id="grid"></div>
+        <div class="empty" id="empty" hidden>
+          <div class="empty-mark">点</div>
+          <p class="empty-title">还没有游戏</p>
+          <p class="empty-sub">把游戏放进 <code>GAME/平台名</code> 目录，然后点「重新扫描」</p>
+          <button class="btn primary" id="emptyScan">立即扫描</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- 状态栏 -->
+    <footer class="statusbar">
+      <div class="status-left">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">准备就绪</span>
+        <span class="status-cover" id="coverStatus" hidden></span>
+      </div>
+      <div class="status-right">
+        <span><kbd>↑↓←→</kbd> 选择</span>
+        <span><kbd>Enter</kbd> 启动</span>
+        <span><kbd>F</kbd> 收藏</span>
+        <span><kbd>I</kbd> 详情</span>
+        <span><kbd>Esc</kbd> 返回</span>
+      </div>
+    </footer>
+
+    <!-- 详情浮层 -->
+    <div class="overlay detail-overlay" id="detailOverlay" hidden>
+      <div class="detail-bg" id="detailArt"></div>
+      <div class="detail-veil"></div>
+      <div class="detail-glow" id="detailGlow"></div>
+
+      <button class="detail-close" id="detailClose" title="返回（Esc）">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+
+      <div class="detail-inner">
+        <aside class="detail-poster">
+          <div class="detail-cover" id="detailCover"></div>
+          <div class="detail-poster-tools">
+            <button class="poster-btn" id="detailCoverBtn">
+              <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4.5 17.5l5-4.5 3.5 3 2.5-2.2 4 3.7"/></svg>
+              换本地图
+            </button>
+            <button class="poster-btn is-accent" id="detailCoverNet">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3.2 12h17.6M12 3.2c2.6 2.6 2.6 15 0 17.6M12 3.2c-2.6 2.6-2.6 15 0 17.6"/></svg>
+              联网找封面
+            </button>
+          </div>
+        </aside>
+
+        <div class="detail-main">
+          <div class="hero-chips" id="detailChips"></div>
+          <h2 id="detailTitle">—</h2>
+          <div class="detail-sub" id="detailSub"></div>
+
+          <div class="detail-stats" id="detailStats"></div>
+          <div class="detail-meta" id="detailMeta"></div>
+
+          <div class="detail-actions">
+            <button class="btn detail-play" id="detailPlay">
+              <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg><span id="detailPlayText">开始游戏</span>
+            </button>
+            <button class="btn ghost detail-fav" id="detailFav">收藏</button>
+          </div>
+
+          <div class="detail-tools">
+            <button class="tool-btn" id="detailReveal">
+              <svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 015.5 5h3.2l1.8 2h8A2.5 2.5 0 0121 9.5v7A2.5 2.5 0 0118.5 19h-13A2.5 2.5 0 013 16.5z"/></svg>
+              文件夹
+            </button>
+            <button class="tool-btn" id="detailPickExe">
+              <svg viewBox="0 0 24 24"><path d="M4 7.5h16M4 12h16M4 16.5h16"/><circle cx="7" cy="7.5" r="1.1" fill="currentColor" stroke="none"/></svg>
+              启动程序
+            </button>
+            <button class="tool-btn" id="detailRenameBtn">
+              <svg viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/></svg>
+              重命名
+            </button>
+            <button class="tool-btn" id="detailMetaBtn">
+              <svg viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/><path d="M8.5 9h7M8.5 13h7M8.5 17h4"/></svg>
+              编辑资料
+            </button>
+            <button class="tool-btn" id="detailAppid">
+              <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h9"/><circle cx="18.5" cy="17" r="2.5"/></svg>
+              AppID 补图
+            </button>
+            <button class="tool-btn" id="detailRefreshBtn">
+              <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.6-5.9"/><path d="M20 4v4.5h-4.5"/></svg>
+              刷新资料
+            </button>
+            <button class="tool-btn is-danger" id="detailRemove">
+              <svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V5.2h5V7M6.5 7l.9 12.1h9.2L17.5 7"/><path d="M10.4 10.6v5.4M13.6 10.6v5.4"/></svg>
+              删除
+            </button>
+          </div>
+
+          <div class="detail-path" id="detailPath"></div>
+          <div class="detail-note" id="detailNote"></div>
+
+          <div class="meta-editor" id="metaEditor" hidden>
+            <label class="meta-field"><span>简介</span><textarea id="metaDesc" rows="3" placeholder="写一句游戏介绍，留空表示不修改"></textarea></label>
+            <div class="meta-fields">
+              <label class="meta-field"><span>年份</span><input id="metaYear" placeholder="例如 2020" /></label>
+              <label class="meta-field"><span>开发商</span><input id="metaDev" placeholder="例如 任天堂" /></label>
+              <label class="meta-field"><span>类型</span><input id="metaGenre" placeholder="用顿号分隔，如 动作、冒险" /></label>
+            </div>
+            <div class="set-row">
+              <button class="btn primary small" id="metaSave">保存资料</button>
+              <button class="btn ghost small" id="metaCancel">取消</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 操作二次确认 -->
+    <div class="overlay confirm-overlay" id="confirmOverlay" hidden>
+      <div class="confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+        <div class="confirm-head">
+          <span class="confirm-mark" id="confirmMark">
+            <svg viewBox="0 0 24 24"><path d="M12 8.4v5.2M12 17.2v.1"/><path d="M10.3 4.3L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 4.3a2 2 0 00-3.4 0z"/></svg>
+          </span>
+          <div>
+            <h2 id="confirmTitle">确认删除</h2>
+            <p class="confirm-text" id="confirmText"></p>
+          </div>
+        </div>
+        <div class="confirm-detail" id="confirmDetail" hidden></div>
+        <label class="confirm-check" id="confirmCheckWrap" hidden>
+          <input type="checkbox" id="confirmCheck" checked />
+          <span id="confirmCheckText"></span>
+        </label>
+        <p class="confirm-hint" id="confirmHint" hidden></p>
+        <div class="confirm-actions">
+          <button class="btn ghost" id="confirmCancel">取消</button>
+          <button class="btn danger" id="confirmOk">删除</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 设置浮层 -->
+    <div class="overlay settings-overlay" id="settingsOverlay" hidden>
+      <div class="settings-panel">
+        <div class="settings-head">
+          <h2>设置</h2>
+          <div class="set-tabs" id="settingsTabs">
+            <button class="set-tab is-active" data-tab="library">游戏库</button>
+            <button class="set-tab" data-tab="sources">连接</button>
+            <button class="set-tab" data-tab="emu">模拟器</button>
+            <button class="set-tab" data-tab="look">外观</button>
+            <button class="set-tab" data-tab="about">关于</button>
+          </div>
+          <button class="close-btn" id="settingsClose">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+
+        <div class="settings-body">
+          <!-- 游戏库 -->
+          <section class="set-pane is-active" data-pane="library">
+            <div class="stat-row">
+              <div class="stat-box"><span>游戏总数</span><b id="statGames">—</b></div>
+              <div class="stat-box"><span>平台</span><b id="statPlatforms">—</b></div>
+              <div class="stat-box"><span>已有封面</span><b id="statCovers">—</b></div>
+              <div class="stat-box"><span>总时长</span><b id="statHours">—</b></div>
+            </div>
+
+            <h3>名称与汉化</h3>
+            <p class="hint">开启后，扫描到英文名的游戏会自动换成中文名，原名保留，搜索时中英文和拼音都能命中。</p>
+            <div class="set-line">
+              <span>自动汉化游戏名 <em class="hint" style="margin:0 0 0 6px;font-style:normal">仅替换词典里有把握的</em></span>
+              <label class="switch"><input type="checkbox" id="optHanhua" /><i></i></label>
+            </div>
+            <div class="set-row">
+              <button class="btn ghost small" id="btnHanhua">一键汉化现有游戏</button>
+              <button class="btn ghost small" id="btnBulkRename">批量改名 / 配海报</button>
+              <span class="hint" id="hanhuaInfo" style="margin:0"></span>
+            </div>
+
+            <h3>导入游戏</h3>
+            <p class="hint" id="importHint">Steam 库可直接读取（只读，不改动 Steam）；其他平台的端游用「从快捷方式导入」添加。</p>
+            <div class="set-row">
+              <button class="btn ghost small" id="importSteam">导入 Steam 库</button>
+              <button class="btn ghost small" id="importShortcut">从快捷方式导入</button>
+              <button class="btn ghost small" id="importFile">添加游戏程序（.exe）</button>
+              <button class="btn ghost small" id="importFolder">添加本地游戏文件夹</button>
+            </div>
+            <p class="hint">选一个游戏目录即可：会自动挑出真正的启动程序，安装器、运行库、配置文件不会被当成游戏。若选的是合集目录（里面还有多款游戏文件夹），会逐款识别。也可以直接点「添加游戏程序」挑单个 exe，一次能选多个。</p>
+
+            <h3>已添加的游戏文件夹</h3>
+            <p class="hint">这里是你手动添加的文件夹。点右侧 × 可以整组移除（会先二次确认），该文件夹里的游戏会从游戏库一并删除，磁盘上的文件不动，之后还能重新添加。</p>
+            <div class="root-list" id="localFolderList"></div>
+
+            <h3>游戏目录</h3>
+            <p class="hint">按 <code>平台名</code> 分子目录存放，例如 <code>GAME\FC</code>、<code>GAME\PS2</code>。</p>
+            <div class="root-list" id="rootList"></div>
+            <div class="set-row">
+              <button class="btn ghost small" id="addRoot">添加目录</button>
+              <button class="btn ghost small" id="rescanBtn">重新扫描</button>
+              <button class="btn ghost small" id="coverBtn">联网搜海报</button>
+            </div>
+            <p class="hint" id="coverHint">找海报的顺序：主机游戏查 libretro 图库 → PC 游戏查内置 Steam 名称库（13.6 万条，缩写 csgo、连写 MonsterHunterWorld 都认）→ 都没有就去必应图片搜一张竖版海报。名字实在太乱（例如 re9）搜不准时，到游戏详情里点「AppID 补图」，填 Steam 商店页地址里那串数字即可。批量补封面会跳过图片搜索（太慢），单个点开效果更好。</p>
+          </section>
+
+          <!-- 平台连接 -->
+          <section class="set-pane" data-pane="sources">
+            <h3>官方游戏目录（扩充 PC / Switch 游戏）</h3>
+            <p class="hint">从 Steam 官方公开商店接口获取 PC 游戏目录，并内置一份 Switch 公开作品目录。这些条目都标记为「未安装」，只含名称、资料与官方封面，不含任何游戏文件：点 PC 条目会打开 Steam 官方商店页，点 Switch 条目会提示需自行准备游戏文件。可随时关闭。</p>
+            <div class="src-grid">
+              <div class="src-card catalog-card" id="catalogCard">
+                <div class="src-head">
+                  <span class="src-glyph" style="--src-color:#e8c37a">目录</span>
+                  <div class="src-name"><b>官方游戏目录</b><span>PC + Switch · 未安装</span></div>
+                  <label class="switch"><input type="checkbox" id="catalogToggle" checked /><i></i></label>
+                </div>
+                <div class="src-counts" id="catalogCounts">读取中…</div>
+                <p class="hint" id="catalogHint"></p>
+              </div>
+            </div>
+            <div class="set-row" style="margin-top:12px">
+              <button class="btn primary small" id="catalogRefresh">刷新官方目录与封面</button>
+            </div>
+
+            <h3 style="margin-top:22px">平台连接</h3>
+            <p class="hint">只读扫描本机安装清单与目录，不登录账号、不改动任何平台数据。Steam 填官方 API Key 后可把库里未安装的游戏也收进来；其他平台的未安装游戏请用下方清单导入。</p>
+            <div class="src-grid" id="sourceGrid"></div>
+            <div class="set-row" style="margin-top:14px">
+              <button class="btn primary small" id="sourceSync">同步已启用来源</button>
+              <button class="btn ghost small" id="sourceRefresh">刷新状态</button>
+            </div>
+            <p class="hint" id="sourceSyncHint"></p>
+
+            <h3 style="margin-top:22px">游戏清单（含未安装游戏）</h3>
+            <p class="hint">把标题、平台、来源等整理成 CSV / JSON 导入，就会和本机游戏进入同一个库。模板里有三行示例，删掉示例填自己的即可；也可以用来整理主机游戏与想玩清单。</p>
+            <div class="set-row">
+              <button class="btn ghost small" id="sourceImport">导入 CSV / JSON 清单</button>
+              <button class="btn ghost small" id="sourceTemplate">下载清单模板</button>
+              <button class="btn ghost small" id="sourceClear">清空清单条目</button>
+            </div>
+          </section>
+
+          <!-- 模拟器 -->
+          <section class="set-pane" data-pane="emu">
+            <h3>已检测到的模拟器</h3>
+            <p class="hint" id="emuRootLabel"></p>
+            <div class="emu-list" id="emuList"></div>
+
+            <h3 style="margin-top:22px">Switch 游戏性能（Ryujinx）</h3>
+            <p class="hint">卡顿主要来自「2 倍分辨率渲染」和「逐条写文件日志」这两项。下面可一键切换渲染倍率，并关掉日志与控制台窗口；改完需要重新启动游戏才生效。</p>
+            <div class="perf-grid" id="perfGrid"></div>
+
+            <h3>按平台指定（留空为自动）</h3>
+            <p class="hint">一般不用动；某个平台启动不对时，在这里指定模拟器或 RetroArch 核心。</p>
+            <div class="emu-table" id="emuTable"></div>
+
+            <div class="set-row">
+              <button class="btn ghost small" id="refreshEmu">重新检测</button>
+            </div>
+          </section>
+
+          <!-- 外观 -->
+          <section class="set-pane" data-pane="look">
+            <h3>游戏启动方式</h3>
+            <p class="hint">模拟器默认接进点游，画面直接显示在客户端里。自己添加的 PC 游戏（Unity / 虚幻那些）接进来会只剩黑屏，所以自动改用「沉浸全屏」，进游戏后按 Alt + Q 回来。</p>
+            <div class="set-line">
+              <span>启动模式</span>
+              <select id="optLaunchMode" class="mini-select">
+                <option value="embed">嵌入客户端（模拟器推荐）</option>
+                <option value="immersive">沉浸全屏（PC 游戏自动使用）</option>
+                <option value="window">独立窗口（原样）</option>
+              </select>
+            </div>
+            <div class="set-line">
+              <span>游戏中返回</span>
+              <span class="hint" style="margin:0">按 <kbd>Alt + Q</kbd>、手柄同时按住 <kbd>LT + RT</kbd>，或点顶部「返回游戏库」；手柄长按 <kbd>Back</kbd> 可重开游戏</span>
+            </div>
+
+            <h3>客厅 / 电视模式</h3>
+            <p class="hint">放大界面与焦点框、隐藏底部状态栏，自动进入全屏；手柄支持肩键切页、扳机翻页、右摇杆滚动。按 <kbd>F10</kbd> 随时切换。</p>
+            <div class="set-line">
+              <span>启用客厅模式</span>
+              <label class="switch"><input type="checkbox" id="optLivingRoom" /><i></i></label>
+            </div>
+            <div class="set-line">
+              <span>摇杆死区 <em class="hint" id="deadzoneValue" style="margin:0;font-style:normal">0.55</em></span>
+              <input type="range" id="optDeadzone" min="0.2" max="0.8" step="0.05" value="0.55" style="width:170px" />
+            </div>
+
+            <h3>手柄</h3>
+            <p class="hint">游戏运行时手柄会自动交给模拟器，界面不再抢按键。若某个模拟器仍读不到手柄，可关闭下面的「手柄导航」，让系统把手柄完全交给模拟器。</p>
+            <div class="set-line">
+              <span>ABXY 布局 <em class="hint" style="margin:0 0 0 6px;font-style:normal">照着手柄上的字母选</em></span>
+              <select class="mini-select" id="optPadLayout">
+                <option value="xbox">Xbox · 下 A 右 B 左 X 上 Y</option>
+                <option value="nintendo">Nintendo · 右 A 下 B 上 X 左 Y</option>
+                <option value="swapAB">交换 A / B · 下 B 右 A</option>
+                <option value="swapXY">交换 X / Y · 左 Y 上 X</option>
+              </select>
+            </div>
+            <div class="set-line">
+              <span>确认键 <em class="hint" style="margin:0 0 0 6px;font-style:normal">另一个自动变成返回</em></span>
+              <select class="mini-select" id="optPadConfirm">
+                <option value="a">A 确认（Xbox 习惯）</option>
+                <option value="b">B 确认（日式习惯）</option>
+              </select>
+            </div>
+            <div class="set-line">
+              <span>按键测试 <em class="hint" style="margin:0 0 0 6px;font-style:normal">按一下手柄，看被认成哪个字母</em></span>
+              <button class="btn ghost small" id="btnPadTest">开始测试</button>
+            </div>
+            <div class="pad-test" id="padTestBox" hidden>
+              <div class="pad-test-pad">
+                <span class="pk" data-pos="north">Y</span>
+                <span class="pk" data-pos="west">X</span>
+                <span class="pk" data-pos="east">B</span>
+                <span class="pk" data-pos="south">A</span>
+              </div>
+              <p class="pad-test-msg" id="padTestMsg">按下手柄上的任意一个键…</p>
+              <p class="pad-test-hint" id="padTestHint"></p>
+            </div>
+            <div class="set-line">
+              <span>手柄导航 <em class="hint" style="margin:0 0 0 6px;font-style:normal">关闭后模拟器独占手柄</em></span>
+              <label class="switch"><input type="checkbox" id="optGamepadNav" /><i></i></label>
+            </div>
+            <div class="set-line">
+              <span>手柄返回 <em class="hint" style="margin:0 0 0 6px;font-style:normal">游戏中同时按住 LT + RT 回主页</em></span>
+              <label class="switch"><input type="checkbox" id="optPadHome" /><i></i></label>
+            </div>
+            <div class="set-line">
+              <span>游戏中显示按键提示</span>
+              <label class="switch"><input type="checkbox" id="optGameHints" /><i></i></label>
+            </div>
+
+            <h3>主题色</h3>
+            <div class="swatches" id="swatches"></div>
+            <div class="set-line">
+              <span>启动时全屏</span>
+              <label class="switch"><input type="checkbox" id="optFullscreen" /><i></i></label>
+            </div>
+            <div class="set-line">
+              <span>背景模糊</span>
+              <label class="switch"><input type="checkbox" id="optBlur" /><i></i></label>
+            </div>
+            <div class="set-line">
+              <span>操作音效</span>
+              <label class="switch"><input type="checkbox" id="optSound" /><i></i></label>
+            </div>
+          </section>
+
+          <!-- 关于 -->
+          <section class="set-pane" data-pane="about">
+            <div class="about">
+              <div class="about-brand">点游 LittleGame <span id="aboutVersion">v—</span></div>
+              <p>一站式游戏前端：把模拟器游戏与 PC 游戏收进一个界面，选中即玩。</p>
+              <p class="mono" id="aboutPaths"></p>
+            </div>
+            <div class="set-line">
+              <span>版本更新</span>
+              <button class="btn ghost small" id="btnCheckUpdate">检查更新</button>
+            </div>
+            <div class="update-box" id="updateBox" hidden></div>
+            <h3>快捷键</h3>
+            <div class="keys">
+              <div><kbd>↑↓←→</kbd><span>选择</span></div>
+              <div><kbd>Enter</kbd><span>启动游戏</span></div>
+              <div><kbd>F</kbd><span>收藏</span></div>
+              <div><kbd>I</kbd><span>详情</span></div>
+              <div><kbd>/</kbd><span>搜索</span></div>
+              <div><kbd>F11</kbd><span>全屏</span></div>
+              <div><kbd>F10</kbd><span>客厅 / 电视模式</span></div>
+              <div><kbd>Alt + Q</kbd><span>游戏中返回点游</span></div>
+              <div><kbd>LT + RT</kbd><span>游戏中退出回主页</span></div>
+              <div><kbd>Back 长按</kbd><span>游戏中重开</span></div>
+              <div><kbd>← →</kbd><span>设置里改开关 / 下拉项</span></div>
+              <div><kbd>Esc</kbd><span>返回</span></div>
+            </div>
+            <div class="set-row" style="margin-top:18px">
+              <button class="btn ghost small" id="openDataDir">打开数据目录</button>
+              <button class="btn ghost small" id="openGameDir">打开游戏目录</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay confirm-overlay" id="renameOverlay" hidden>
+      <div class="confirm-panel" role="dialog" aria-modal="true" aria-labelledby="renameTitle">
+        <div class="confirm-head">
+          <span class="confirm-mark">
+            <svg viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
+          </span>
+          <div>
+            <h2 id="renameTitle">重命名</h2>
+            <p class="confirm-text">改完会自动联网按新名字找一次封面</p>
+          </div>
+        </div>
+        <label class="rename-field">
+          <input type="text" id="renameInput" maxlength="60" placeholder="输入游戏名称" />
+        </label>
+        <div class="confirm-actions">
+          <button class="btn ghost" id="renameCancel">取消</button>
+          <button class="btn primary" id="renameOk">保存</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 手动按 Steam AppID 补封面 -->
+    <div class="overlay confirm-overlay" id="appidOverlay" hidden>
+      <div class="confirm-panel" role="dialog" aria-modal="true" aria-labelledby="appidTitle">
+        <div class="confirm-head">
+          <span class="confirm-mark">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v.1M12 11.5v5"/></svg>
+          </span>
+          <div>
+            <h2 id="appidTitle">用 Steam AppID 补封面</h2>
+            <p class="confirm-text">名字再乱也能救：打开游戏的 Steam 商店页，地址里那串数字就是 AppID</p>
+          </div>
+        </div>
+        <label class="rename-field">
+          <input type="text" id="appidInput" maxlength="12" placeholder="例如 1091500" />
+        </label>
+        <p class="confirm-hint">商店页地址形如 store.steampowered.com/app/<b>1091500</b>/Cyberpunk_2077/</p>
+        <div class="confirm-actions">
+          <button class="btn ghost" id="appidCancel">取消</button>
+          <button class="btn primary" id="appidOk">取封面</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 批量改名：全部游戏一个界面改完 -->
+    <div class="overlay bulk-overlay" id="bulkOverlay" hidden>
+      <div class="bulk-panel" role="dialog" aria-modal="true" aria-labelledby="bulkTitle">
+        <div class="bulk-head">
+          <div>
+            <h2 id="bulkTitle">批量改名</h2>
+            <p class="bulk-sub" id="bulkSub">全部游戏都在这里。改完保存，可顺手联网把缺的海报补齐。</p>
+          </div>
+          <button class="bulk-x" id="bulkClose" title="关闭">✕</button>
+        </div>
+        <div class="bulk-tools">
+          <input type="text" id="bulkFilter" placeholder="搜游戏名 / 平台名 / 拼音，快速定位…" />
+          <label class="bulk-check"><input type="checkbox" id="bulkNoCover" /> 只看没封面的</label>
+          <span class="bulk-stat" id="bulkStat">—</span>
+        </div>
+        <div class="bulk-list" id="bulkList"></div>
+        <div class="bulk-foot">
+          <label class="bulk-check"><input type="checkbox" id="bulkAutoCover" checked /> 保存后自动联网搜海报（只补缺的）</label>
+          <div class="bulk-btns">
+            <button class="btn ghost" id="bulkCancel">取消</button>
+            <button class="btn primary" id="bulkSave">保存改动</button>
+          </div>
+        </div>
+        <div class="bulk-progress" id="bulkProgress" hidden></div>
+      </div>
+    </div>
+
+    <!-- 游戏中：模拟器窗口直接嵌入这里 -->
+    <div class="play-stage" id="playStage" hidden>
+      <div class="play-bar">
+        <button class="play-back" id="playBack">
+          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg> 返回游戏库
+        </button>
+        <div class="play-now">
+          <i class="play-live"></i>
+          <b id="playTitle">—</b>
+          <small id="playMode">正在接管…</small>
+        </div>
+        <div class="play-actions">
+          <button class="play-btn" id="playHome" title="退出游戏并回到主页面">主页</button>
+          <button class="play-btn" id="playRestart" title="重新启动当前游戏">重开</button>
+          <button class="play-btn" id="playCheat" title="金手指（修改后重开生效）">金手指</button>
+          <button class="play-btn" id="playHelp" title="键盘 / 手柄按键说明">按键</button>
+          <span class="play-hotkey"><kbd>Alt + Q</kbd> / <kbd>LT + RT</kbd> 退出游戏</span>
+          <button class="play-btn" id="playPop" title="画面异常时把游戏还原成独立窗口">独立窗口</button>
+        </div>
+      </div>
+      <div class="play-body">
+        <div class="play-wait" id="playWait">
+          <i class="play-spin"></i>
+          <b id="playWaitText">正在把模拟器窗口接入客户端…</b>
+          <span>首次启动模拟器可能要等几秒；若长时间无画面，点右上角「独立窗口」</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 启动过渡 -->
+    <div class="launch-overlay" id="launchOverlay" hidden>
+      <div class="launch-cover" id="launchCover"></div>
+      <div class="launch-text">
+        <span class="launch-label">正在启动</span>
+        <b id="launchTitle">—</b>
+        <span class="launch-emu" id="launchEmu"></span>
+      </div>
+      <div class="launch-ring"><i></i></div>
+    </div>
+
+    <div class="toast-wrap" id="toastWrap"></div>
+  </div>
+
+  <!-- ================= 授权门禁 ================= -->
+  <div id="licGate" class="lic-gate" hidden>
+    <div class="lic-box">
+      <div class="lic-brand">点游 LittleGame</div>
+      <h2 id="licTitle">注册账号，开始 24 小时免费试用</h2>
+      <p class="lic-sub" id="licSub">注册后可免费试用 24 小时；购买完整版后输入激活码永久解锁。</p>
+
+      <!-- 文件校验失败：注册/激活都救不了，只能重装 -->
+      <div id="licTamper" class="lic-tamper" hidden>
+        <p class="lic-tamper-h">程序文件与发布时的签名清单不一致，可能被修改或被病毒改写。</p>
+        <ul class="lic-tamper-list">
+          <li>如果是你自己改过文件：从官网重新下载完整安装包，覆盖后即可恢复。</li>
+          <li>如果没改过：用杀毒软件全盘查一次，再重新下载。</li>
+          <li>游戏、存档都在 data 目录里，重装不会丢。</li>
+        </ul>
+        <div class="lic-mid-line" style="margin-top:10px">
+          <code id="licTamperMid">-</code>
+        </div>
+        <p class="lic-help">需要人工处理可把上面这行发到 whywsmzj@qq.com。</p>
+      </div>
+
+      <!-- 注册视图 -->
+      <div id="licRegView">
+        <input type="email" id="licEmail" class="lic-input" placeholder="邮箱账号（用于接收激活码）" autocomplete="off" />
+        <input type="password" id="licPass" class="lic-input" placeholder="设置密码（至少 6 位）" autocomplete="off" />
+        <button class="lic-btn" id="licRegBtn">注册并开始试用</button>
+        <p class="lic-err" id="licRegErr"></p>
+        <p class="lic-help" style="text-align:center;margin-top:10px">
+          已有账号？<a href="#" id="licToLogin" class="lic-link">用密码登录</a>
+        </p>
+      </div>
+
+      <!-- 登录视图 -->
+      <div id="licLoginView" hidden>
+        <input type="email" id="licLoginEmail" class="lic-input" placeholder="注册时用的邮箱" autocomplete="off" />
+        <input type="password" id="licLoginPass" class="lic-input" placeholder="密码" autocomplete="off" />
+        <button class="lic-btn" id="licLoginBtn">登录账号</button>
+        <p class="lic-err" id="licLoginErr"></p>
+        <p class="lic-help" style="text-align:center;margin-top:10px">
+          <a href="#" id="licToReg" class="lic-link">← 返回注册</a> · 登录只验证身份，试用结束仍需激活
+        </p>
+      </div>
+
+      <!-- 激活视图 -->
+      <div id="licActView" hidden>
+        <div class="lic-row">已注册：<b id="licEmailNow">-</b></div>
+        <div class="lic-row">剩余试用：<b id="licRemaining">-</b></div>
+        <div class="lic-machine">
+          <span>本机机器码（付款后发给作者换激活码）</span>
+          <div class="lic-mid-line">
+            <code id="licMid">-</code>
+            <button class="lic-mini" id="licMidCopy">复制</button>
+          </div>
+        </div>
+        <input type="text" id="licCode" class="lic-input" placeholder="兑换码 DY-XXXX-XXXX-XXXX（或旧版激活码）" autocomplete="off" />
+        <button class="lic-btn" id="licActBtn">激活完整版</button>
+        <p class="lic-err" id="licActErr"></p>
+        <p class="lic-help">买到兑换码后：先用购买邮箱登录账号，把兑换码粘到上面点激活——联网核销一次即可，之后断网也能正常用。换电脑时登录同一账号会自动恢复授权。<br />也可以微信/支付宝付款后，把机器码发到 whywsmzj@qq.com 换激活码。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 试用剩余时间角标 -->
+  <div id="licChip" class="lic-chip" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
