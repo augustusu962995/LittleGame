@@ -14,6 +14,7 @@ const ROOT = path.join(__dirname, '..');
 const DIST = path.join(ROOT, 'node_modules', 'electron', 'dist');
 const TARGET = process.argv[2] || 'D:\\点游';
 const APP_NAME = '点游';
+const PKG = require(path.join(ROOT, 'package.json'));
 
 function rmIfExists(p) {
   if (!fs.existsSync(p)) return;
@@ -116,8 +117,8 @@ function main() {
         OriginalFilename: `${APP_NAME}.exe`,
         InternalName: 'LittleGame'
       });
-      vi.setFileVersion('1.18.2.0');
-      vi.setProductVersion('1.18.2.0');
+      vi.setFileVersion(`${PKG.version}.0`);
+      vi.setProductVersion(`${PKG.version}.0`);
       vi.outputToResourceEntries(res.entries);
     }
     res.outputResource(exeFile);

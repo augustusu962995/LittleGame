@@ -34,11 +34,7 @@
   .wrap { width: min(920px, calc(100% - 36px)); margin: 0 auto; }
   header.top .wrap { height: 100%; display: flex; align-items: center; gap: 12px; }
   .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .5px; }
-  .logo i {
-    width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
-    font-style: normal; font-size: 14px; color: #14110b;
-    background: linear-gradient(140deg, #fbeecb, #e8c37a 60%, #cf9f5a);
-  }
+  .logo img { width: 30px; height: 30px; border-radius: 9px; display: block; }
   .top .spacer { flex: 1; }
   .top .btn {
     height: 34px; padding: 0 14px; border-radius: 9px; font-size: 12.5px; font-weight: 700;
@@ -108,7 +104,7 @@
 <body>
 <header class="top">
   <div class="wrap">
-    <span class="logo"><i>点</i> 点游 LittleGame</span>
+    <span class="logo"><img src="assets/icon-96.png?sharecode=ZFC5Y6GK34" alt="" width="30" height="30" /> 点游 LittleGame</span>
     <span class="spacer"></span>
     <a class="btn" href="index.html?sharecode=ZFC5Y6GK34">返回官网</a>
   </div>
@@ -116,7 +112,7 @@
 
 <main class="wrap">
   <h1>使用说明</h1>
-  <p class="sub">适用于 v1.19.1 · Windows 10 / 11 64 位 · 免安装</p>
+  <p class="sub">适用于 v1.19.2 · Windows 10 / 11 64 位 · 免安装</p>
 
   <div class="toc">
     <a href="#start">下载与启动</a>

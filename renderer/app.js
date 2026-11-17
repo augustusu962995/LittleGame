@@ -9,12 +9,14 @@ const $ = (id) => document.getElementById(id);
 const collator = new Intl.Collator('zh-Hans-CN', { numeric: true, sensitivity: 'base' });
 
 const PALETTES = {
+  steam: { a: '#66c0f4', b: '#b9e2ff', c: '#2b6d99' },
   gold: { a: '#e8c37a', b: '#f7e6bd', c: '#a97b3f' },
   teal: { a: '#6fd7c4', b: '#b7f3e7', c: '#2f8d7e' },
   violet: { a: '#b39cff', b: '#ded3ff', c: '#6c56c9' },
   ice: { a: '#8ec5ff', b: '#d3e8ff', c: '#3f74b8' },
   rose: { a: '#ff9db0', b: '#ffd4dc', c: '#b85a70' }
 };
+const DEFAULT_ACCENT = PALETTES.steam.a;
 
 const state = {
   games: [],
@@ -160,27 +162,45 @@ function escapeHtml(s) {
 }
 
 /* ---------------------------------------------------------- 音效 */
+// 界面音效：Web Audio 实时合成，无外部音频资源。
+// 相比旧版单正弦"滴"声，改为带泛音与柔和包络的音程，听感更接近 Steam 大屏的克制反馈。
+// 音量统一走 state.settings.sfxVolume（0~150，默认 100），随时可调。
 let audioCtx = null;
-function tone(freq, dur = 0.05, type = 'sine', gain = 0.05) {
-  if (!state.settings.soundEnabled) return;
+function sfxGain() {
+  const v = state.settings && state.settings.sfxVolume;
+  const pct = typeof v === 'number' ? v : 100;
+  return Math.max(0, Math.min(1.8, pct / 100));
+}
+function voice(freq, dur, type, gain, delay = 0) {
+  const ctx = audioCtx;
+  const t0 = ctx.currentTime + delay;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = type || 'sine';
+  o.frequency.setValueAtTime(freq, t0);
+  const peak = Math.max(0.0001, gain * sfxGain());
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(peak, t0 + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(t0);
+  o.stop(t0 + dur + 0.02);
+}
+function tone(freq, dur = 0.06, type = 'sine', gain = 0.08, delay = 0) {
+  if (!(state.settings && state.settings.soundEnabled)) return;
   try {
-    audioCtx = audioCtx || new AudioContext();
-    const o = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    o.type = type;
-    o.frequency.value = freq;
-    g.gain.setValueAtTime(0, audioCtx.currentTime);
-    g.gain.linearRampToValueAtTime(gain, audioCtx.currentTime + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
-    o.connect(g).connect(audioCtx.destination);
-    o.start();
-    o.stop(audioCtx.currentTime + dur + 0.02);
-  } catch { /* 忽略 */ }
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    voice(freq, dur, type, gain, delay);
+  } catch { /* 忽略音频不可用 */ }
 }
 const sfx = {
-  move: () => tone(520, 0.045, 'sine', 0.028),
-  click: () => tone(760, 0.06, 'triangle', 0.04),
-  launch: () => { tone(420, 0.1, 'sine', 0.05); setTimeout(() => tone(660, 0.16, 'sine', 0.045), 90); }
+  // 移动：轻柔的高音"嗒"，单音不刺耳
+  move:   () => tone(784, 0.05, 'sine', 0.05),
+  // 确认：纯五度双音，有"按下"的确定感
+  click:  () => { tone(523, 0.07, 'triangle', 0.075); tone(784, 0.06, 'sine', 0.035, 0.012); },
+  // 启动游戏：C-E-G 上行大三和弦，更有仪式感
+  launch: () => { tone(523, 0.14, 'triangle', 0.085); tone(659, 0.14, 'sine', 0.06, 0.075); tone(784, 0.2, 'sine', 0.05, 0.15); }
 };
 
 /* ---------------------------------------------------------- 数据 */
@@ -1927,6 +1947,9 @@ function renderSettings() {
   $('optFullscreen').checked = !!s.startFullscreen;
   $('optBlur').checked = !!s.backdropBlur;
   $('optSound').checked = !!s.soundEnabled;
+  const sfxVol = typeof s.sfxVolume === 'number' ? s.sfxVolume : 100;
+  if ($('optSfxVolume')) $('optSfxVolume').value = sfxVol;
+  if ($('sfxVolumeValue')) $('sfxVolumeValue').textContent = sfxVol + '%';
   $('optLaunchMode').value = s.launchMode || 'embed';
   const dz = typeof s.gamepadDeadzone === 'number' ? s.gamepadDeadzone : 0.55;
   const optLR = $('optLivingRoom');
@@ -2090,6 +2113,14 @@ function closeSettings() {
   $('settingsOverlay').hidden = true;
 }
 
+function hexToRgbTriplet(hex) {
+  const h = String(hex || '').replace('#', '');
+  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return '232, 195, 122';
+  const n = parseInt(full, 16);
+  return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+}
+
 function applyAccent(hex) {
   const found = Object.values(PALETTES).find((c) => c.a === hex);
   const pal = found || { a: hex, b: hex, c: hex };
@@ -2098,6 +2129,7 @@ function applyAccent(hex) {
   root.setProperty('--gold-2', pal.b);
   root.setProperty('--gold-3', pal.c);
   root.setProperty('--gold-soft', hexA(pal.a, 0.14));
+  root.setProperty('--gold-rgb', hexToRgbTriplet(pal.a));
 }
 
 async function saveSettings(patch) {
@@ -2708,6 +2740,17 @@ function bindUi() {
   $('optFullscreen').addEventListener('change', (e) => saveSettings({ startFullscreen: e.target.checked }));
   $('optBlur').addEventListener('change', (e) => saveSettings({ backdropBlur: e.target.checked }));
   $('optSound').addEventListener('change', (e) => saveSettings({ soundEnabled: e.target.checked }));
+  if ($('optSfxVolume')) {
+    $('optSfxVolume').addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      $('sfxVolumeValue').textContent = v + '%';
+      state.settings.sfxVolume = v;
+    });
+    $('optSfxVolume').addEventListener('change', (e) => {
+      saveSettings({ sfxVolume: Number(e.target.value) });
+      sfx.click(); // 试听当前音量
+    });
+  }
   $('optLaunchMode').addEventListener('change', (e) => {
     saveSettings({ launchMode: e.target.value });
     toast(e.target.value === 'window' ? '已改为独立窗口启动' : '下次启动游戏生效', 'ok');
@@ -2732,6 +2775,7 @@ function bindUi() {
       state.settings.padLayout = v;
       saveSettings({ padLayout: v });
       renderPadTest();
+      renderPadHints();
       const map = padMap();
       toast(`按键已按新布局生效：${map.labels.confirm} 确认 · ${map.labels.cancel} 返回 · ${map.labels.home} 回主页面`, 'ok');
     });
@@ -2742,6 +2786,7 @@ function bindUi() {
       state.settings.padConfirm = v;
       saveSettings({ padConfirm: v });
       renderPadTest();
+      renderPadHints();
       const map = padMap();
       toast(`${map.labels.confirm} 确认、${map.labels.cancel} 返回`, 'ok');
     });
@@ -3004,6 +3049,22 @@ function renderPadTest() {
   if (hint) {
     hint.innerHTML = `当前：<b>${map.labels.confirm} 确认</b> · <b>${map.labels.cancel} 返回</b> · <b>${map.labels.home} 回主页面</b> · <b>${map.labels.favorite} 收藏</b>`;
   }
+}
+
+/** 大屏底部手柄按键提示：按当前 ABXY 布局渲染，手柄优先 */
+function renderPadHints() {
+  const box = $('padHints');
+  if (!box) return;
+  const map = padMap();
+  const btn = (letter, label) => `<span class="ph-item"><i class="ph-btn l-${escapeHtml(letter)}">${escapeHtml(letter)}</i>${label}</span>`;
+  const shoulder = (t, label) => `<span class="ph-item"><i class="ph-key">${t}</i>${label}</span>`;
+  box.innerHTML =
+    shoulder('◀', '切换') +
+    btn(map.table.west, '收藏') +
+    btn(map.table.south, '确认/启动') +
+    btn(map.table.east, '返回') +
+    btn(map.table.north, '主页') +
+    shoulder('▶', '切换');
 }
 
 /** 测试模式下只做识别显示，不触发界面导航 */
@@ -3314,9 +3375,13 @@ async function boot() {
   state.platforms = info.platforms;
   state.platformMap = new Map(info.platforms.map((p) => [p.key.toLowerCase(), p]));
   state.settings = info.settings;
-  applyAccent(info.settings.accent || '#e8c37a');
+  // 主题迁移：旧默认金色（用户大多从未主动改过）视为未设置，切到 Steam 大屏蓝
+  var acc = info.settings.accent;
+  if (!acc || acc === '#e8c37a') acc = DEFAULT_ACCENT;
+  applyAccent(acc);
   document.body.classList.toggle('reduce-blur', info.settings.backdropBlur === false);
   applyLivingRoom();
+  renderPadHints();
   state.libraryLayout = info.settings.libraryLayout === 'grid' ? 'grid' : 'hall';
   state.gamepadNav = info.settings.gamepadNav !== false;
   state.padHomeExit = info.settings.padHomeExit !== false;

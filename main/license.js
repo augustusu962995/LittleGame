@@ -62,11 +62,13 @@ function regReadString(root, subKey, name) {
   try {
     const buf = Buffer.alloc(2048);
     const lenBuf = Buffer.alloc(4);
-    lenBuf.writeUInt32LE(buf.length);
+    lenBuf.writeUInt32LE(buf.length, 0); // 输入：缓冲区字节容量
     const rc = fns.get(root, subKey, name, RRf_RT_REG_SZ, Buffer.alloc(4), buf, lenBuf);
     if (rc !== 0) return '';
-    const n = buf.readUInt32LE(0);
-    return buf.toString('utf16le', 0, Math.max(0, n - 2));
+    // 修复：RegGetValueW 把实际写入的字节数回填到 lenBuf，必须从这里读，
+    // 而不是误用 buf.readUInt32LE(0)（那读的是字符串前两个字符的 UTF-16 字节）。
+    const byteLen = lenBuf.readUInt32LE(0);
+    return buf.toString('utf16le', 0, Math.max(0, byteLen - 2)); // 去掉结尾 \0
   } catch { return ''; }
 }
 
