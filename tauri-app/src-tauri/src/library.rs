@@ -1,0 +1,431 @@
+//! 游戏库写入类命令：收藏 / 隐藏 / 改名 / 移除 / 换启动程序 / 换封面 / 打开目录
+//!
+//! 这一组是 Electron 版 `main.js` 里 library:* 与 game:* 的 Rust 替身，
+//! 数据契约（字段名、返回结构、事件名）与渲染层一一对齐，前端一行不用改。
+
+use serde_json::{json, Value};
+use std::fs;
+use std::path::{Path, PathBuf};
+use tauri::Emitter;
+
+use crate::{data_dir, read_json, thumb_data_url, write_json};
+
+/* ------------------------------------------------------------ 公共小工具 */
+
+fn lib_path(dir: &Path) -> PathBuf {
+    dir.join("library.json")
+}
+
+pub fn load_lib(dir: &Path) -> Value {
+    read_json(&lib_path(dir), json!({ "version": 1, "scannedAt": 0, "games": [] }))
+}
+
+fn save_lib(dir: &Path, lib: &Value) -> Result<(), String> {
+    write_json(&lib_path(dir), lib)
+}
+
+fn mime_of(rel: &str) -> &'static str {
+    let l = rel.to_lowercase();
+    if l.ends_with(".png") { "image/png" }
+    else if l.ends_with(".webp") { "image/webp" }
+    else if l.ends_with(".gif") { "image/gif" }
+    else { "image/jpeg" }
+}
+
+fn data_url(path: &Path, rel: &str) -> Option<String> {
+    use base64::Engine;
+    let meta = fs::metadata(path).ok()?;
+    if !meta.is_file() || meta.len() > 8 * 1024 * 1024 { return None; }
+    let bytes = fs::read(path).ok()?;
+    let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+    Some(format!("data:{};base64,{}", mime_of(rel), b64))
+}
+
+/// 封面 URL：优先缩略图（几十 KB），没有再退回原图。
+/// Electron 用 dyimg:// 协议，WebView2 不认，这里统一转成 data URL。
+pub fn cover_url(dir: &Path, g: &Value) -> Option<String> {
+    if let Some(rel) = g.get("cover").and_then(|v| v.as_str()) {
+        let rel = rel.replace('\\', "/");
+        if let Some(u) = thumb_data_url(&dir.to_path_buf(), &rel) { return Some(u); }
+        if let Some(u) = data_url(&dir.join("covers").join(&rel), &rel) { return Some(u); }
+    }
+    if let Some(lc) = g.get("localCover").and_then(|v| v.as_str()) {
+        let p = PathBuf::from(lc);
+        if let Some(u) = data_url(&p, lc) { return Some(u); }
+    }
+    None
+}
+
+/// 与 Electron decorate() 对齐：附带 coverUrl / sizeText
+pub fn decorate(dir: &Path, g: &Value) -> Value {
+    let mut item = g.clone();
+    if let Some(o) = item.as_object_mut() {
+        let cu = cover_url(dir, g);
+        o.insert("coverUrl".to_string(), cu.map(Value::String).unwrap_or(Value::Null));
+        o.insert("sizeText".to_string(), Value::Null);
+    }
+    item
+}
+
+/// 可见游戏（过滤 hidden）
+pub(crate) fn visible(dir: &Path, games: &[Value]) -> Vec<Value> {
+    games
+        .iter()
+        .filter(|g| !g.get("hidden").and_then(|v| v.as_bool()).unwrap_or(false))
+        .map(|g| decorate(dir, g))
+        .collect()
+}
+
+fn emit_library(app: &tauri::AppHandle, dir: &Path, lib: &Value) {
+    let games = lib.get("games").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let _ = app.emit(
+        "library-updated",
+        json!({
+            "games": visible(dir, &games),
+            "scannedAt": lib.get("scannedAt").cloned().unwrap_or(Value::Null)
+        }),
+    );
+}
+
+/* ------------------------------------------------------------ 改名 */
+
+/// 统一的改名逻辑：单改、批改共用。
+/// 与 Electron applyRename 一致：写 titleOverride（扫描不冲掉）、清零 coverTried、中文名去掉 titleEn。
+/// 拼音字段这里不重算（Rust 侧没有随包的拼音库），改名后按拼音搜会退化，
+/// 但中文/英文直接搜不受影响；下次用完整版改名会自动补回。
+fn apply_rename(hit: &mut Value, raw: &str) -> bool {
+    let next: String = raw.trim().chars().take(60).collect();
+    let cur = hit.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    if next.is_empty() || next == cur { return false; }
+    if let Some(o) = hit.as_object_mut() {
+        o.insert("title".into(), json!(next));
+        o.insert("titleOverride".into(), json!(next));
+        o.insert("coverTried".into(), json!(0));
+        if next.chars().any(|c| ('\u{4e00}'..='\u{9fa5}').contains(&c)) {
+            o.remove("titleEn");
+        }
+    }
+    true
+}
+
+/* ------------------------------------------------------------ 命令实现 */
+
+/// 核心逻辑（不依赖 AppHandle，便于单测）
+pub fn update_core(dir: &Path, id: &str, patch: &Value) -> (bool, bool, Value) {
+    let mut lib = load_lib(dir);
+    let mut renamed = false;
+    let mut found = false;
+    if let Some(arr) = lib.get_mut("games").and_then(|v| v.as_array_mut()) {
+        if let Some(hit) = arr.iter_mut().find(|g| g.get("id").and_then(|x| x.as_str()) == Some(id)) {
+            found = true;
+            if let Some(p) = patch.as_object() {
+                for (k, v) in p {
+                    match k.as_str() {
+                        "title" => renamed = apply_rename(hit, v.as_str().unwrap_or("")),
+                        "favorite" | "hidden" | "cover" | "playtime" | "metadata" | "installed" => {
+                            if let Some(o) = hit.as_object_mut() { o.insert(k.clone(), v.clone()); }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    if !found { return (false, false, Value::Null); }
+    let _ = save_lib(dir, &lib);
+    let game = lib
+        .get("games").and_then(|v| v.as_array())
+        .and_then(|a| a.iter().find(|g| g.get("id").and_then(|x| x.as_str()) == Some(id)))
+        .map(|g| decorate(dir, g))
+        .unwrap_or(Value::Null);
+    (true, renamed, game)
+}
+
+pub fn library_update(app: &tauri::AppHandle, id: &str, patch: &Value) -> Value {
+    let dir = data_dir(app);
+    let (found, renamed, game) = update_core(&dir, id, patch);
+    if !found { return json!({ "ok": false }); }
+    json!({ "ok": true, "game": game, "renamed": renamed })
+}
+
+pub fn library_rename_batch(app: &tauri::AppHandle, items: &Value) -> Value {
+    let dir = data_dir(app);
+    let mut lib = load_lib(&dir);
+    let mut ids: Vec<String> = Vec::new();
+    if let Some(arr) = lib.get_mut("games").and_then(|v| v.as_array_mut()) {
+        for it in items.as_array().cloned().unwrap_or_default() {
+            let iid = it.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let title = it.get("title").and_then(|v| v.as_str()).unwrap_or("");
+            if let Some(hit) = arr.iter_mut().find(|g| g.get("id").and_then(|x| x.as_str()) == Some(iid)) {
+                if apply_rename(hit, title) {
+                    ids.push(iid.to_string());
+                }
+            }
+        }
+    }
+    if !ids.is_empty() {
+        let _ = save_lib(&dir, &lib);
+        emit_library(app, &dir, &lib);
+    }
+    json!({ "ok": true, "renamed": ids.len(), "ids": ids })
+}
+
+pub fn game_remove(app: &tauri::AppHandle, id: &str, opts: &Value) -> Value {
+    let dir = data_dir(app);
+    let mut lib = load_lib(&dir);
+    let remember = opts.get("remember").and_then(|v| v.as_bool()).unwrap_or(true);
+    let game = lib
+        .get("games")
+        .and_then(|v| v.as_array())
+        .and_then(|a| a.iter().find(|g| g.get("id").and_then(|x| x.as_str()) == Some(id)))
+        .cloned();
+    let game = match game { Some(g) => g, None => return json!({ "ok": false }) };
+
+    let ext = game.get("external").and_then(|v| v.as_str()).unwrap_or("");
+    let path = game.get("path").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let launch = game.get("launchPath").and_then(|v| v.as_str()).unwrap_or("").to_string();
+
+    let spath = dir.join("settings.json");
+    let mut settings = read_json(&spath, json!({}));
+
+    match ext {
+        "local" => {
+            if remember && !path.is_empty() {
+                let mut list: Vec<String> = settings
+                    .get("hiddenLocal").and_then(|v| v.as_array())
+                    .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                    .unwrap_or_default();
+                if !list.iter().any(|x| x == &path) { list.push(path.clone()); }
+                if !launch.is_empty() && !list.iter().any(|x| x == &launch) { list.push(launch); }
+                if let Some(o) = settings.as_object_mut() { o.insert("hiddenLocal".into(), json!(list)); }
+                let _ = write_json(&spath, &settings);
+            }
+        }
+        "extra" => {
+            if remember && !path.is_empty() {
+                let mut list: Vec<String> = settings
+                    .get("extraGames").and_then(|v| v.as_array())
+                    .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                    .unwrap_or_default();
+                list.retain(|x| x != &path);
+                if let Some(o) = settings.as_object_mut() { o.insert("extraGames".into(), json!(list)); }
+                let _ = write_json(&spath, &settings);
+            }
+        }
+        _ => return json!({ "ok": false, "error": "这类条目来自平台扫描，不能移出游戏库" }),
+    }
+
+    if let Some(arr) = lib.get_mut("games").and_then(|v| v.as_array_mut()) {
+        arr.retain(|g| g.get("id").and_then(|x| x.as_str()) != Some(id));
+    }
+    let total = lib.get("games").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0);
+    let _ = save_lib(&dir, &lib);
+    emit_library(app, &dir, &lib);
+    json!({ "ok": true, "total": total })
+}
+
+pub async fn game_pick_exe(app: &tauri::AppHandle, id: String) -> Value {
+    let dir = data_dir(app);
+    let lib = load_lib(&dir);
+    let game = lib
+        .get("games").and_then(|v| v.as_array())
+        .and_then(|a| a.iter().find(|g| g.get("id").and_then(|x| x.as_str()) == Some(id.as_str())))
+        .cloned();
+    let game = match game { Some(g) => g, None => return json!({ "ok": false }) };
+
+    let title = game.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    // 默认目录：当前 entry 所在目录，其次 path 所在目录
+    let entry = game.get("entry").and_then(|v| v.as_str()).unwrap_or("");
+    let path = game.get("path").and_then(|v| v.as_str()).unwrap_or("");
+    let base = if !entry.is_empty() && Path::new(entry).is_file() {
+        Path::new(entry).parent().map(|p| p.to_path_buf())
+    } else {
+        Path::new(path).parent().map(|p| p.to_path_buf())
+    };
+
+    let picked = crate::dialogs::pick_file(
+        app.clone(),
+        format!("为《{}》指定启动程序", title),
+        base,
+        vec![("可启动程序".into(), vec!["exe".into(), "bat".into(), "cmd".into(), "lnk".into(), "url".into()])],
+    ).await;
+    let picked = match picked { Some(p) => p, None => return json!({ "ok": false }) };
+
+    let mut lib = load_lib(&dir);
+    if let Some(arr) = lib.get_mut("games").and_then(|v| v.as_array_mut()) {
+        if let Some(hit) = arr.iter_mut().find(|g| g.get("id").and_then(|x| x.as_str()) == Some(id.as_str())) {
+            // 存 launchPath 而不是改 path：重扫时 id 不变，手选的主程序不会被冲掉
+            if let Some(o) = hit.as_object_mut() { o.insert("launchPath".into(), json!(picked)); }
+        }
+    }
+    let _ = save_lib(&dir, &lib);
+    emit_library(app, &dir, &lib);
+    json!({ "ok": true, "path": picked })
+}
+
+pub async fn game_pick_cover(app: &tauri::AppHandle, id: String) -> Value {
+    let dir = data_dir(app);
+    let lib = load_lib(&dir);
+    if lib.get("games").and_then(|v| v.as_array())
+        .map(|a| !a.iter().any(|g| g.get("id").and_then(|x| x.as_str()) == Some(id.as_str())))
+        .unwrap_or(true)
+    {
+        return json!({ "ok": false });
+    }
+
+    let picked = crate::dialogs::pick_file(
+        app.clone(),
+        "选择封面图片".into(),
+        None,
+        vec![("图片".into(), vec!["jpg".into(), "jpeg".into(), "png".into(), "webp".into()])],
+    ).await;
+    let picked = match picked { Some(p) => p, None => return json!({ "ok": false }) };
+
+    let ext = Path::new(&picked).extension().and_then(|e| e.to_str()).unwrap_or("jpg").to_lowercase();
+    let rel = format!("custom/{}.{}", id, ext);
+    let dest = dir.join("covers").join(&rel);
+    if let Some(parent) = dest.parent() { let _ = fs::create_dir_all(parent); }
+    if fs::copy(&picked, &dest).is_err() {
+        return json!({ "ok": false, "error": "封面写入失败，请检查磁盘权限" });
+    }
+
+    let mut lib = load_lib(&dir);
+    if let Some(arr) = lib.get_mut("games").and_then(|v| v.as_array_mut()) {
+        if let Some(hit) = arr.iter_mut().find(|g| g.get("id").and_then(|x| x.as_str()) == Some(id.as_str())) {
+            if let Some(o) = hit.as_object_mut() {
+                o.insert("cover".into(), json!(rel));
+                o.insert("localCover".into(), Value::Null);
+            }
+        }
+    }
+    let _ = save_lib(&dir, &lib);
+    let url = data_url(&dest, &rel);
+    json!({ "ok": true, "coverUrl": url })
+}
+
+pub fn metadata_save(app: &tauri::AppHandle, id: &str, patch: &Value) -> Value {
+    let dir = data_dir(app);
+    let mut lib = load_lib(&dir);
+    let mut found = false;
+    if let Some(arr) = lib.get_mut("games").and_then(|v| v.as_array_mut()) {
+        if let Some(hit) = arr.iter_mut().find(|g| g.get("id").and_then(|x| x.as_str()) == Some(id)) {
+            found = true;
+            let mut meta = hit.get("metadata").cloned().unwrap_or(json!({}));
+            if !meta.is_object() { meta = json!({}); }
+            if let (Some(m), Some(p)) = (meta.as_object_mut(), patch.as_object()) {
+                for (k, v) in p { m.insert(k.clone(), v.clone()); }
+            }
+            if let Some(o) = hit.as_object_mut() { o.insert("metadata".into(), meta); }
+        }
+    }
+    if !found { return json!({ "ok": false }); }
+    let _ = save_lib(&dir, &lib);
+    json!({ "ok": true })
+}
+
+pub fn app_open_path(app: &tauri::AppHandle, which: &str) -> Value {
+    let dir = data_dir(app);
+    let settings = read_json(&dir.join("settings.json"), json!({}));
+    let target = match which {
+        "data" => Some(dir.to_string_lossy().to_string()),
+        "game" => settings
+            .get("gameRoots").and_then(|v| v.as_array())
+            .and_then(|a| a.first()).and_then(|v| v.as_str()).map(String::from),
+        "downloads" => std::env::var("USERPROFILE").ok().map(|h| format!("{}\\Downloads", h)),
+        "cover" => Some(dir.join("covers").to_string_lossy().to_string()),
+        _ => None,
+    };
+    let target = match target { Some(t) => t, None => return json!({ "ok": false }) };
+    let p = Path::new(&target);
+    if which != "downloads" && !p.exists() { return json!({ "ok": false }); }
+    let _ = fs::create_dir_all(p);
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        let verb: Vec<u16> = std::ffi::OsStr::new("open").encode_wide().chain(std::iter::once(0)).collect();
+        let file: Vec<u16> = std::ffi::OsStr::new(&target).encode_wide().chain(std::iter::once(0)).collect();
+        unsafe {
+            ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), file.as_ptr(),
+                std::ptr::null(), std::ptr::null(), 1);
+        }
+    }
+    json!({ "ok": true })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmpdir(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("dy-lib-{}-{}", tag, std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn seed(dir: &Path) {
+        let lib = json!({
+            "version": 1, "scannedAt": 1,
+            "games": [
+                {"id":"a1","title":"塞尔达","platform":"Switch","path":"D:////g////a.xci","favorite":false,"hidden":false,"cover":null},
+                {"id":"b2","title":"Hades","platform":"windows","path":"D:////g////b.exe","external":"local","favorite":false,"hidden":false,"cover":null}
+            ]
+        });
+        fs::write(dir.join("library.json"), serde_json::to_string(&lib).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn update_favorite_persists() {
+        let d = tmpdir("fav");
+        seed(&d);
+        let (found, renamed, game) = update_core(&d, "a1", &json!({"favorite": true}));
+        assert!(found && !renamed);
+        assert_eq!(game.get("favorite").and_then(|v| v.as_bool()), Some(true));
+        let reload = load_lib(&d);
+        let g = reload["games"].as_array().unwrap().iter()
+            .find(|g| g["id"] == "a1").unwrap();
+        assert_eq!(g["favorite"].as_bool(), Some(true), "收藏必须落盘");
+    }
+
+    #[test]
+    fn update_unknown_id_is_noop() {
+        let d = tmpdir("miss");
+        seed(&d);
+        let (found, _, _) = update_core(&d, "nope", &json!({"favorite": true}));
+        assert!(!found);
+        let reload = load_lib(&d);
+        assert_eq!(reload["games"].as_array().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn rename_sets_override_and_resets_cover_tried() {
+        let d = tmpdir("rename");
+        seed(&d);
+        let (found, renamed, game) = update_core(&d, "b2", &json!({"title": " 哈迪斯 "}));
+        assert!(found && renamed);
+        assert_eq!(game["title"].as_str(), Some("哈迪斯"));
+        assert_eq!(game["titleOverride"].as_str(), Some("哈迪斯"), "扫描时不能被旧名字冲掉");
+        // 中文名要去掉英文名，避免搜索里出现两个标题
+        assert!(game.get("titleEn").is_none());
+    }
+
+    #[test]
+    fn rename_same_title_is_not_a_change() {
+        let d = tmpdir("same");
+        seed(&d);
+        let (_, renamed, _) = update_core(&d, "a1", &json!({"title": "塞尔达"}));
+        assert!(!renamed);
+    }
+
+    #[test]
+    fn hidden_flag_survives_reload() {
+        let d = tmpdir("hidden");
+        seed(&d);
+        update_core(&d, "a1", &json!({"hidden": true}));
+        let reload = load_lib(&d);
+        let g = reload["games"].as_array().unwrap().iter()
+            .find(|g| g["id"] == "a1").unwrap();
+        assert_eq!(g["hidden"].as_bool(), Some(true));
+    }
+}

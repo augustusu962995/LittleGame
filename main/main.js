@@ -137,11 +137,12 @@ const settingsStore = new Store(path.join(dataDir, 'settings.json'), {
   platformEmulator: {},
   platformCore: {},
   platformArgs: {},
-  accent: '#e8c37a',
+  accent: '#66c0f4',
   backdropBlur: true,
   startFullscreen: true,
   windowBounds: null,
   soundEnabled: true,
+  sfxVolume: 100,
   extraGames: [],
   localFolders: [],
   hiddenLocal: [],
@@ -1939,7 +1940,7 @@ ipcMain.handle('game:pickCover', async (e, id) => {
 
 ipcMain.handle('settings:save', (e, patch) => {
   const allow = ['gameRoots', 'emulatorRoot', 'emulators', 'platformEmulator', 'platformCore',
-    'platformArgs', 'accent', 'backdropBlur', 'startFullscreen', 'soundEnabled', 'launchMode',
+    'platformArgs', 'accent', 'backdropBlur', 'startFullscreen', 'soundEnabled', 'sfxVolume', 'launchMode',
     'livingRoom', 'gamepadDeadzone', 'metadataAuto', 'catalogEnabled',
     'gamepadNav', 'gameHints', 'libraryLayout', 'padHomeExit', 'hanhua',
     'padLayout', 'padConfirm'];

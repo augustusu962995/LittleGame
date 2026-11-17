@@ -1,0 +1,342 @@
+#![allow(dead_code)]
+/**
+ * 启动计划拼装 —— 对应 Electron 版 main/emulators.js 的 buildLaunch / launchGame
+ * 返回一个 plan：kind = spawn | url | shell
+ */
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+fn get_platform<'a>(platforms: &'a [Value], key: &str) -> Option<&'a Value> {
+    let kl = key.to_lowercase();
+    platforms.iter().find(|p| {
+        p.get("key").and_then(|v| v.as_str()).map(|s| s.to_lowercase() == kl).unwrap_or(false)
+    })
+}
+
+fn file_exists(p: &str) -> bool { !p.is_empty() && Path::new(p).exists() }
+
+fn dirname(p: &str) -> String {
+    Path::new(p).parent().map(|x| x.to_string_lossy().to_string()).unwrap_or_default()
+}
+
+fn extname(p: &str) -> String {
+    Path::new(p).extension().map(|x| format!(".{}", x.to_string_lossy()).to_lowercase()).unwrap_or_default()
+}
+
+/// 生成 RetroArch 嵌入专用配置（只改窗口项，不动用户原配置）
+fn ensure_embed_config(ra_exe: &str) -> Option<String> {
+    let dir = Path::new(ra_exe).parent()?;
+    let src = dir.join("retroarch.cfg");
+    let dst = dir.join("retroarch.dianyou.cfg");
+    if !src.exists() { return None; }
+    let text = std::fs::read_to_string(&src).ok()?;
+    let patch = [
+        ("video_fullscreen", "false"),
+        ("video_windowed_fullscreen", "false"),
+        ("video_window_save_positions", "false"),
+        ("video_window_custom_size_enable", "false"),
+        ("video_windowed_position_width", "960"),
+        ("video_windowed_position_height", "720"),
+        ("video_windowed_position_x", "160"),
+        ("video_windowed_position_y", "120"),
+        ("pause_nonactive", "false"),
+        ("apply_cheats_after_load", "true"),
+    ];
+    let mut out = text;
+    for (k, v) in patch {
+        // 逐行替换 key = "..." 形式
+        let mut replaced = false;
+        let mut lines = Vec::new();
+        for line in out.lines() {
+            let trimmed = line.trim_start();
+            if trimmed.starts_with(k) && trimmed[k.len()..].trim_start().starts_with('=') {
+                lines.push(format!("{} = \"{}\"", k, v));
+                replaced = true;
+            } else {
+                lines.push(line.to_string());
+            }
+        }
+        out = lines.join("\n");
+        if !replaced { out.push_str(&format!("\n{} = \"{}\"\n", k, v)); }
+    }
+    std::fs::write(&dst, out).ok()?;
+    Some(dst.to_string_lossy().to_string())
+}
+
+/// pickCore：平台 cores 优先表里，取第一个在可用列表里的核心
+fn pick_core(platform: &Value, available: &[String], pref: Option<&str>) -> Option<String> {
+    let cores: Vec<String> = platform.get("cores")
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+        .unwrap_or_default();
+    let mut order = Vec::new();
+    if let Some(p) = pref { order.push(p.to_string()); }
+    for c in &cores { order.push(c.clone()); }
+    for c in order {
+        if available.iter().any(|a| a == &c) { return Some(c); }
+    }
+    // 没有可用核心列表时，用平台首选核心（实际文件由 RetroArch core 目录决定）
+    cores.first().cloned()
+}
+
+/// 构建启动计划。game/settings/platforms 均为 JSON 对象
+pub fn build_launch(game: &Value, settings: &Value, platforms: &[Value]) -> Value {
+    let platform_key = game.get("platform").and_then(|v| v.as_str()).unwrap_or("");
+    let platform = match get_platform(platforms, platform_key) {
+        Some(p) => p,
+        None => return json!({"error": format!("未知平台：{}", platform_key)}),
+    };
+    let pkey = platform.get("key").and_then(|v| v.as_str()).unwrap_or(platform_key);
+    let plabel = platform.get("label").and_then(|v| v.as_str()).unwrap_or(pkey);
+    let path = game.get("path").and_then(|v| v.as_str()).unwrap_or("");
+
+    // 官方目录未安装条目
+    if game.get("sourceKey").and_then(|v| v.as_str()) == Some("catalog")
+        && game.get("installed").and_then(|v| v.as_bool()) == Some(false) {
+        if let Some(url) = game.get("launch").and_then(|l| l.get("url")).and_then(|v| v.as_str()) {
+            return json!({"kind":"url","target":url,"emulator":"catalog"});
+        }
+        return json!({"error": format!("《{}》是游戏目录条目，尚未安装。", game.get("title").and_then(|v|v.as_str()).unwrap_or("")), "emulator":"catalog"});
+    }
+
+    let platform_emu = platform.get("emulator").and_then(|v| v.as_str()).unwrap_or("");
+
+    // Steam
+    if platform_emu == "steam" {
+        let appid = game.get("appid").and_then(|v| v.as_str())
+            .map(|s| s.to_string())
+            .or_else(|| {
+                // 从 steam://rungameid/123 提取
+                let parts: Vec<&str> = path.split('/').collect();
+                parts.last().filter(|x| x.chars().all(|c| c.is_ascii_digit())).map(|s| s.to_string())
+            });
+        return match appid {
+            Some(a) => json!({"kind":"url","target":format!("steam://rungameid/{}",a),"emulator":"steam"}),
+            None => json!({"error":"缺少 Steam AppID","emulator":"steam"}),
+        };
+    }
+
+    // PC 游戏直接运行
+    if platform_emu == "direct" {
+        let ext = extname(path);
+        if ext == ".lnk" || ext == ".url" {
+            return json!({"kind":"shell","target":path,"emulator":"direct"});
+        }
+        return json!({"kind":"spawn","cmd":path,"args":[],"cwd":dirname(path),"emulator":"direct"});
+    }
+
+    // 平台客户端
+    if platform_emu == "launcher" {
+        if game.get("installed").and_then(|v| v.as_bool()) == Some(false) {
+            return json!({"error": format!("《{}》尚未安装，请先到 {} 客户端下载", game.get("title").and_then(|v|v.as_str()).unwrap_or(""), plabel), "emulator":"launcher"});
+        }
+        if let Some(l) = game.get("launch") {
+            let kind = l.get("kind").and_then(|v| v.as_str()).unwrap_or("");
+            if kind == "spawn" {
+                if let Some(cmd) = l.get("cmd").and_then(|v| v.as_str()) {
+                    if file_exists(cmd) {
+                        let args: Vec<String> = l.get("args").and_then(|v| v.as_array())
+                            .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+                            .unwrap_or_default();
+                        let cwd = l.get("cwd").and_then(|v| v.as_str()).map(|s| s.to_string()).unwrap_or_else(|| dirname(cmd));
+                        return json!({"kind":"spawn","cmd":cmd,"args":args,"cwd":cwd,"emulator":"launcher"});
+                    }
+                }
+            }
+            if kind == "url" {
+                if let Some(url) = l.get("url").and_then(|v| v.as_str()) {
+                    return json!({"kind":"url","target":url,"emulator":"launcher"});
+                }
+            }
+            if kind == "shell" {
+                if let Some(t) = l.get("target").and_then(|v| v.as_str()) {
+                    return json!({"kind":"shell","target":t,"emulator":"launcher"});
+                }
+            }
+        }
+        if path.to_lowercase().ends_with(".exe") && file_exists(path) {
+            return json!({"kind":"spawn","cmd":path,"args":[],"cwd":dirname(path),"emulator":"launcher"});
+        }
+        return json!({"error": format!("未找到启动方式，请在 {} 客户端中启动", plabel), "emulator":"launcher"});
+    }
+
+    // 模拟器：合并 detectedEmulators + emulators
+    let mut emus = std::collections::HashMap::new();
+    if let Some(d) = settings.get("detectedEmulators").and_then(|v| v.as_object()) {
+        for (k, v) in d { if let Some(s) = v.as_str() { emus.insert(k.clone(), s.to_string()); } }
+    }
+    if let Some(d) = settings.get("emulators").and_then(|v| v.as_object()) {
+        for (k, v) in d { if let Some(s) = v.as_str() { emus.insert(k.clone(), s.to_string()); } }
+    }
+    let emu_key = settings.get("platformEmulator").and_then(|v| v.get(pkey)).and_then(|v| v.as_str())
+        .unwrap_or(platform_emu).to_string();
+    let exe = match emus.get(&emu_key) {
+        Some(e) => e.clone(),
+        None => return json!({"error": format!("没有找到 {}，请在设置里指定模拟器路径", emu_key), "emulator": emu_key}),
+    };
+    let custom_args = settings.get("platformArgs").and_then(|v| v.get(pkey)).and_then(|v| v.as_str()).unwrap_or("");
+    let available_cores: Vec<String> = settings.get("availableCores").and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+        .unwrap_or_default();
+
+    if emu_key == "retroarch" {
+        let core_pref = settings.get("platformCore").and_then(|v| v.get(pkey)).and_then(|v| v.as_str());
+        let core = match pick_core(platform, &available_cores, core_pref) {
+            Some(c) => c,
+            None => return json!({"error": format!("{} 缺少 RetroArch 核心", plabel), "emulator": emu_key}),
+        };
+        let mut args: Vec<String> = Vec::new();
+        if let Some(cfg) = ensure_embed_config(&exe) { args.push("-c".into()); args.push(cfg); }
+        args.push("-L".into()); args.push(core.clone());
+        if !custom_args.is_empty() { args.extend(custom_args.split_whitespace().map(|s| s.to_string())); }
+        args.push(path.to_string());
+        return json!({"kind":"spawn","cmd":exe,"args":args,"cwd":dirname(&exe),"emulator":emu_key,"core":core});
+    }
+
+    if emu_key == "rpcs3" {
+        let mut target = path.to_string();
+        if target.to_uppercase().ends_with("EBOOT.BIN") {
+            let parts: Vec<&str> = target.split(|c| c == '\\' || c == '/').collect();
+            if let Some(idx) = parts.iter().position(|x| x.eq_ignore_ascii_case("PS3_GAME")) {
+                if idx > 1 { target = parts[..idx].join("\\"); }
+            }
+        }
+        return json!({"kind":"spawn","cmd":exe,"args":[target],"cwd":dirname(&exe),"emulator":emu_key});
+    }
+
+    if emu_key == "cemu" {
+        let target = game.get("entry").and_then(|v| v.as_str()).unwrap_or(path);
+        return json!({"kind":"spawn","cmd":exe,"args":["-g".to_string(), target.to_string()],"cwd":dirname(&exe),"emulator":emu_key});
+    }
+
+    let args: Vec<String> = if !custom_args.is_empty() {
+        custom_args.split_whitespace().map(|a| a.replace("{rom}", path)).collect()
+    } else { vec![path.to_string()] };
+    json!({"kind":"spawn","cmd":exe,"args":args,"cwd":dirname(&exe),"emulator":emu_key})
+}
+
+/// 执行启动计划。返回 (pid, kind) 或错误
+pub fn launch(plan: &Value) -> Result<(u32, String), String> {
+    let kind = plan.get("kind").and_then(|v| v.as_str()).unwrap_or("");
+    match kind {
+        "url" => {
+            let target = plan.get("target").and_then(|v| v.as_str()).unwrap_or("");
+            open_url(target)?;
+            Ok((0, "url".into()))
+        }
+        "shell" => {
+            let target = plan.get("target").and_then(|v| v.as_str()).unwrap_or("");
+            open_shell(target)?;
+            Ok((0, "shell".into()))
+        }
+        "spawn" => {
+            let cmd = plan.get("cmd").and_then(|v| v.as_str()).unwrap_or("");
+            if cmd.is_empty() || !Path::new(cmd).exists() {
+                return Err(format!("启动程序不存在：{}", cmd));
+            }
+            let args: Vec<String> = plan.get("args").and_then(|v| v.as_array())
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+                .unwrap_or_default();
+            let cwd = plan.get("cwd").and_then(|v| v.as_str()).map(PathBuf::from);
+            let mut c = Command::new(cmd);
+            c.args(&args).stdout(Stdio::null()).stderr(Stdio::null());
+            // DETACHED_PROCESS：.NET 模拟器（Ryujinx）调用 Console.Title 不会因句柄无效崩溃
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                const DETACHED_PROCESS: u32 = 0x00000008;
+                c.creation_flags(DETACHED_PROCESS);
+            }
+            if let Some(d) = cwd { c.current_dir(d); }
+            let child = c.spawn().map_err(|e| format!("启动失败：{}", e))?;
+            Ok((child.id(), "spawn".into()))
+        }
+        _ => Err(format!("未知启动类型：{}", kind)),
+    }
+}
+
+#[cfg(windows)]
+fn open_url(url: &str) -> Result<(), String> {
+    // 用 ShellExecuteW 处理 steam:// 等协议
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    let wide: Vec<u16> = OsStr::new(url).encode_wide().chain(std::iter::once(0)).collect();
+    let ret = unsafe {
+        ShellExecuteW(std::ptr::null_mut(), std::ptr::null(), wide.as_ptr(),
+            std::ptr::null(), std::ptr::null(), 5) // SW_SHOW
+    };
+    if ret as isize <= 32 { Err(format!("无法打开链接：{}", url)) } else { Ok(()) }
+}
+
+#[cfg(not(windows))]
+fn open_url(url: &str) -> Result<(), String> {
+    std::process::Command::new("cmd").args(["/c", "start", "", url]).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[cfg(windows)]
+fn open_shell(target: &str) -> Result<(), String> {
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    let wide: Vec<u16> = OsStr::new(target).encode_wide().chain(std::iter::once(0)).collect();
+    let ret = unsafe {
+        ShellExecuteW(std::ptr::null_mut(), std::ptr::null(), wide.as_ptr(),
+            std::ptr::null(), std::ptr::null(), 5)
+    };
+    if ret as isize <= 32 { Err(format!("无法打开：{}", target)) } else { Ok(()) }
+}
+
+#[cfg(not(windows))]
+fn open_shell(target: &str) -> Result<(), String> { open_url(target) }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn platforms() -> Vec<Value> {
+        vec![
+            json!({"key":"FC","label":"FC 红白机","emulator":"retroarch","cores":["mesen","fceumm","nestopia"]}),
+            json!({"key":"SWITCH","label":"Switch","emulator":"ryujinx"}),
+            json!({"key":"windows","label":"PC 游戏","emulator":"direct"}),
+        ]
+    }
+
+    #[test]
+    fn test_retroarch_launch_plan() {
+        let game = json!({"platform":"FC","path":"D://点游//GAME//FC//5.重装机兵强植版V63.zip","title":"重装机兵"});
+        let settings = json!({
+            "emulators": {"retroarch":"D://点游//emulators//RetroArch//retroarch.exe"},
+            "availableCores": ["mesen_libretro.dll","fceumm_libretro.dll"]
+        });
+        let plan = build_launch(&game, &settings, &platforms());
+        assert_eq!(plan.get("kind").and_then(|v|v.as_str()), Some("spawn"), "plan={}", plan);
+        let args = plan.get("args").and_then(|v|v.as_array()).unwrap();
+        assert!(args.iter().any(|a| a.as_str()==Some("-L")), "必须带 -L 核心参数");
+        assert_eq!(plan.get("core").and_then(|v|v.as_str()), Some("mesen"), "应选中平台首选核心");
+    }
+
+    #[test]
+    fn test_direct_pc_launch_plan() {
+        let game = json!({"platform":"windows","path":"D://Games//DaveTheDiver.exe","title":"潜水员戴夫"});
+        let plan = build_launch(&game, &json!({}), &platforms());
+        assert_eq!(plan.get("kind").and_then(|v|v.as_str()), Some("spawn"));
+        assert_eq!(plan.get("cmd").and_then(|v|v.as_str()), Some("D://Games//DaveTheDiver.exe"));
+    }
+
+    #[test]
+    fn test_steam_url_plan() {
+        let platforms = vec![json!({"key":"STEAM","label":"Steam","emulator":"steam"})];
+        let game = json!({"platform":"STEAM","appid":"220","path":""});
+        let plan = build_launch(&game, &json!({}), &platforms);
+        assert_eq!(plan.get("target").and_then(|v|v.as_str()), Some("steam://rungameid/220"));
+    }
+
+    #[test]
+    fn test_missing_emulator_reports_error() {
+        let game = json!({"platform":"SWITCH","path":"D://game.nsp","title":"塞尔达"});
+        let plan = build_launch(&game, &json!({}), &platforms());
+        assert!(plan.get("error").is_some(), "没配模拟器应报错");
+    }
+}

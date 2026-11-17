@@ -15,6 +15,7 @@ server/*.log
 node_modules/
 build/share/
 build/gitee-out/
+build/gitee-out-tauri/
 build/*.zip
 .tmp/
 admin/
@@ -26,6 +27,13 @@ D:/dianyou-*.zip
 *.part2
 *.part3
 *.part4
+
+# ---------------------------------------------------------------- Tauri 工程构建产物
+tauri-app/src-tauri/target/
+tauri-app/frontend/
+tauri-app/src-tauri/gen/
+tauri-app/*.log
+tauri-app/*.png
 
 # ---------------------------------------------------------------- 运行时数据
 data/
