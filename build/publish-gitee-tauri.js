@@ -1,17 +1,17 @@
 'use strict';
 
 /**
- * 点游 Rust(Tauri) 版一键发版
+ * 点游（Rust 版）一键发版
  *
  *   node build/publish-gitee-tauri.js 1.20.0               # 打包 → 分卷 → 建 Release → 传附件 → 推源码
  *   node build/publish-gitee-tauri.js 1.20.0 --skip-build   # 包已打好，只上传
  *   node build/publish-gitee-tauri.js 1.20.0 --no-push      # 不推源码
  *   node build/publish-gitee-tauri.js 1.20.0 --dry          # 只打印计划
  *
- * 与 Electron 版 publish-gitee.js 的关键区别（有意为之）：
- * - tag 带 -tauri 后缀，Release 单独一个，绝不覆盖 Electron 版的 v1.x.y
- * - **不改 update.json**：现有 Electron 用户检查更新时不能拿到 Rust 版，
- *   否则会自动把新 zip 解压覆盖到自己的 D:\点游，把个人 settings.json 冲掉
+ * 对外命名统一为「点游」，与旧版共用同一套 zip 名 / tag / 目录：
+ * - zip：dianyou-{version}-win64.zip
+ * - tag：v{version}，Release 名：点游 v{version}
+ * - **不改 update.json**：避免老用户自动更新时被覆盖数据（如需升级请手动下载）
  * - 源码推送包含 tauri-app/（target 等构建产物已忽略）
  */
 
@@ -23,7 +23,7 @@ const { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const CONF_FILE = path.join(ROOT, '.gitee.json');
 const OUT_DIR = path.join(ROOT, 'build', 'gitee-out-tauri');
-const SHARE = path.join(ROOT, 'build', 'share', '点游-Tauri');
+const SHARE = path.join(ROOT, 'build', 'share', '点游');
 
 const args = process.argv.slice(2);
 const version = (args.find((a) => /^\d+\.\d+\.\d+$/.test(a)) || '').trim();
@@ -42,8 +42,8 @@ if (!conf.token) die('.gitee.json 里缺少 token');
 const branch = conf.branch || 'master';
 const TOKEN = conf.token;
 const API = 'https://gitee.com/api/v5';
-const TAG = `v${version}-tauri`;
-const ZIP_NAME = `dianyou-tauri-${version}-win64.zip`;
+const TAG = `v${version}`;
+const ZIP_NAME = `dianyou-${version}-win64.zip`;
 
 /* ---------------------------------------------------------------- Gitee API */
 function curl(extra, timeout) {
@@ -99,7 +99,7 @@ function build() {
     { cwd: ROOT, stdio: 'inherit' });
   log('▶ 压缩…');
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  execFileSync('python', [path.join(__dirname, 'zip-dir.py'), SHARE, zipPath(), '点游-Tauri'],
+  execFileSync('python', [path.join(__dirname, 'zip-dir.py'), SHARE, zipPath(), '点游'],
     { cwd: ROOT, stdio: 'inherit' });
 }
 function zipPath() { return path.resolve('D:/' + ZIP_NAME); }
@@ -157,7 +157,7 @@ function splitZip(zip) {
       `if not "%SZ%"=="${size}" goto fail`,
       'echo.',
       `echo   OK - merged into ${ZIP_NAME}`,
-      'echo   Unzip it and run 点游-Tauri.exe',
+      'echo   Unzip it and run 点游.exe',
       'echo.',
       'pause',
       'exit /b 0',
@@ -171,9 +171,9 @@ function splitZip(zip) {
   }
 
   const txt = [
-    `点游 v${version} Rust 版（Tauri）下载说明`,
+    `点游 v${version} 下载说明`,
     '',
-    '这是 Rust 重构版，与 Electron 版（点游.exe）数据格式通用，可以互搬 data 目录。',
+    '免安装版，解压即用，和之前的点游数据格式通用，可以互搬 data 目录。',
     count === 1
       ? '只有一个压缩包，直接下载解压即可。'
       : `Gitee 单附件上限 100MB，包 ${(size / 1048576).toFixed(1)}MB，已切 ${count} 卷。把全部文件放同一文件夹后双击 merge.bat。`,
@@ -181,7 +181,7 @@ function splitZip(zip) {
     ...parts.map((p) => '  ' + p.name),
     ...(count > 1 ? ['  merge.bat'] : []),
     '',
-    '解压后双击「点游-Tauri.exe」。不要把 exe 单独拖出来，resources / assets / data 要放在同一层。',
+    '解压后双击「点游.exe」。不要把 exe 单独拖出来，resources / assets / data 要放在同一层。',
     '',
     `完整包大小：${size} 字节`,
     `完整包 sha256：${sha256(zip)}`,
@@ -200,22 +200,23 @@ function publishRelease(owner, repo, info) {
     curl(['-X', 'DELETE', `${API}${relPath}/${rel.id}?access_token=${encodeURIComponent(TOKEN)}`], 60);
   }
   const body = [
-    `## 点游 v${version}（Rust 重构版）`,
+    `## 点游 v${version}`,
     '',
-    '整条主链路已用 Rust + Tauri 2 重写：游戏扫描、启动、窗口托管、手柄、金手指、',
-    '性能档位、封面、首次激活与试用校验都在 Rust 侧真正实现，不是外壳套壳。',
+    '全新重构版：游戏扫描、启动、窗口托管、手柄、金手指、性能档位、封面、激活与试用校验',
+    '全部重写，启动更快、体积更小。',
     '',
-    '- 安装包体积从 145MB 降到 ' + (info.size / 1048576).toFixed(0) + 'MB，启动更快',
-    '- 内置反调试与完整性校验，试用状态签名 + 注册表双写，改系统时间不能重置试用',
+    '- 免安装压缩包约 ' + (info.size / 1048576).toFixed(0) + 'MB，解压双击即玩',
+    '- 内置完整性与试用校验，改系统时间不能重置试用',
     '- 首页自带官方游戏目录（PC + Switch），全新安装打开就有内容',
-    '- 与 Electron 版共用同一套 data 目录格式，可以把旧数据整个搬过来',
+    '- 新增：大厅静止 60 秒自动全屏轮播游戏海报，优先展示已下载的游戏；任意操作即返回',
+    '- 与旧版共用同一套 data 目录格式，可以把旧数据整个搬过来',
     '',
     '---',
-    '解压后双击「点游-Tauri.exe」，不用安装。本包不含任何游戏文件。'
+    '解压后双击「点游.exe」，不用安装。本包不含任何游戏文件。'
   ].join('\n');
 
   const created = apiJson('POST', relPath, {
-    tag_name: TAG, name: `点游 v${version}（Rust 版）`,
+    tag_name: TAG, name: `点游 v${version}`,
     body, prerelease: false, target_commitish: branch
   }, 120);
   if (!created || !created.id) die('创建 Release 失败：' + JSON.stringify(created).slice(0, 400));
@@ -274,7 +275,7 @@ function pushCode(owner, repo) {
     'tauri-app', 'build', 'test', 'dianyou-site', 'BUGS.md', 'TAURI迁移方案.md'].filter(
     (p) => fs.existsSync(path.join(ROOT, p)));
   run(['add', '-A', '--', ...targets]);
-  tryRun(['commit', '-m', `release ${version}: Rust(Tauri) 版首发`]);
+  tryRun(['commit', '-m', `release ${version}`]);
   const pushUrl = `https://${encodeURIComponent(owner)}:${encodeURIComponent(TOKEN)}@gitee.com/${owner}/${repo}.git`;
   try {
     run(['push', pushUrl, `HEAD:refs/heads/${branch}`]);
@@ -289,7 +290,7 @@ function pushCode(owner, repo) {
 /* ---------------------------------------------------------------- main */
 function main() {
   const { owner, repo } = dry ? { owner: conf.owner, repo: conf.repo } : ensureRepo();
-  log(`\n=== 点游 Rust 版 v${version} → Gitee ${owner}/${repo}（tag ${TAG}）===`);
+  log(`\n=== 点游 v${version} → Gitee ${owner}/${repo}（tag ${TAG}）===`);
 
   if (!skipBuild) build();
   const zip = zipPath();
@@ -301,7 +302,7 @@ function main() {
     log('\n[dry] 将要：');
     log(`  1. 创建 Release ${TAG}，上传 ${info.count + (info.count > 1 ? 2 : 1)} 个附件`);
     log('  2. 推送源码（含 tauri-app/）');
-    log('  3. 不动 update.json，不影响 Electron 用户更新');
+    log('  3. 不动 update.json，老用户不会自动覆盖数据（需手动下载）');
     return;
   }
 
@@ -313,7 +314,7 @@ function main() {
 
   log('\n✔ 发版完成');
   log('  下载页：' + rel.page);
-  log('\n  注意：update.json 未改动，Electron 版的自动更新仍指向 v1.19.2。');
+  log('\n  注意：update.json 未改动，老版自动更新不会把新包覆盖到你的 data 目录。');
 }
 
 main();

@@ -161,6 +161,167 @@ function escapeHtml(s) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+/* ---------------------------------------------------------- 海报漫游（屏保） */
+// 大厅静止 60 秒 → 全屏轮播游戏海报；优先已下载游戏。任意输入即退出。
+// 纯前端实现，不碰后端；海报用 data URL（缩略图/原图），离线可用。
+const SS_IDLE_MS = 60 * 1000;       // 多久无操作后启动
+const SS_SLIDE_MS = 6500;           // 每张停留时长
+const SS_MIN = 2;                   // 至少几张海报才启动
+const ss = {
+  timer: null,       // 空闲倒计时
+  slide: null,       // 轮播定时器
+  active: false,
+  pool: [],
+  index: 0,
+  layer: 0,
+  lastActivity: 0,
+  suppressUntil: 0   // 退出屏保后的输入宽限期，避免同一次按键误触发导航
+};
+
+/** 已下载的游戏：本地有文件、非纯目录条目、未被标记未安装 */
+function isDownloadedGame(g) {
+  if (!g || g.installed === false || g.sourceKey === 'catalog') return false;
+  return !!(g.path || g.launchPath || g.external === 'local' || g.external === 'extra');
+}
+
+/** 哪些界面下允许自动进入屏保：只在大厅几类浏览视图，且没有任何弹层 */
+function ssViewAllowed() {
+  if (!state.booted || state.busy || state.hosting || state.playingId) return false;
+  if (!['home', 'all', 'recent', 'favorite', 'platform', 'platforms', 'local'].includes(state.view)) return false;
+  const overlays = ['settingsOverlay', 'detailOverlay', 'appidOverlay', 'renameOverlay', 'bulkOverlay', 'licGate', 'updateBox'];
+  for (const id of overlays) {
+    const el = $(id);
+    if (el && !el.hidden) return false;
+  }
+  const gate = $('licGate');
+  if (gate && !gate.hidden) return false;
+  const app = $('app');
+  return !!(app && !app.classList.contains('is-hidden'));
+}
+
+/** 构造海报池：已下载游戏优先（打乱），其余有封面的补齐 */
+function buildPosterPool() {
+  const withCover = state.games.filter((g) => g && g.coverUrl && g.title);
+  const downloaded = shuffleArray(withCover.filter(isDownloadedGame));
+  const rest = shuffleArray(withCover.filter((g) => !isDownloadedGame(g)));
+  return [...downloaded, ...rest].slice(0, 60);
+}
+
+function shuffleArray(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** 重置空闲倒计时（任何一次活动都会调用） */
+function ssKick() {
+  ss.lastActivity = Date.now();
+  if (ss.active) { ssStop(); return; }   // 屏保中：任何输入立即退出
+  clearTimeout(ss.timer);
+  if (!ssViewAllowed()) return;
+  ss.timer = setTimeout(() => ssStart(), SS_IDLE_MS);
+}
+
+/** 启动屏保 */
+function ssStart() {
+  if (ss.active || !ssViewAllowed()) return;
+  const pool = buildPosterPool();
+  if (pool.length < SS_MIN) return;      // 海报太少就不打扰
+  ss.pool = pool;
+  ss.index = Math.floor(Math.random() * pool.length);
+  ss.active = true;
+  const root = $('screenSaver');
+  root.hidden = false;
+  document.body.classList.add('ss-on');
+  ssShowSlide();
+  clearInterval(ss.slide);
+  ss.slide = setInterval(ssNextSlide, SS_SLIDE_MS);
+}
+
+/** 退出屏保 */
+function ssStop() {
+  if (!ss.active) return;
+  ss.active = false;
+  clearTimeout(ss.timer);
+  clearInterval(ss.slide);
+  ss.slide = null;
+  const root = $('screenSaver');
+  root.hidden = true;
+  document.body.classList.remove('ss-on');
+  ss.lastActivity = Date.now();
+  ss.suppressUntil = ss.lastActivity + 600;   // 吞掉退出瞬间同一次按键的导航
+  ssKickSchedule();
+}
+
+/** 只安排倒计时，不把「正在播」当作活动 */
+function ssKickSchedule() {
+  clearTimeout(ss.timer);
+  if (!ssViewAllowed()) return;
+  ss.timer = setTimeout(() => ssStart(), SS_IDLE_MS);
+}
+
+/** 切到下一张 */
+function ssNextSlide() {
+  if (!ss.active || ss.pool.length === 0) return;
+  ss.index = (ss.index + 1) % ss.pool.length;
+  ssShowSlide();
+}
+
+/** 显示当前海报：双层交替淡入淡出 */
+function ssShowSlide() {
+  const g = ss.pool[ss.index];
+  if (!g) return;
+  const root = $('screenSaver');
+  const next = ss.layer ? $('ssLayerB') : $('ssLayerA');
+  const prev = ss.layer ? $('ssLayerA') : $('ssLayerB');
+  const p = platformOf(g.platform);
+  const bg = g.coverUrl || (p ? '' : '');
+  next.style.backgroundImage = bg ? `url("${bg}")` : '';
+  next.classList.add('has-cover');
+  const title = $('ssTitle');
+  const sub = $('ssSub');
+  if (title) title.textContent = String(g.title || '');
+  if (sub) {
+    const bits = [];
+    if (p) bits.push(p.label);
+    if (g.year) bits.push(String(g.year));
+    if (isDownloadedGame(g)) bits.push('已下载');
+    sub.textContent = bits.join(' · ');
+  }
+  // 强制回流后淡入，保证过渡生效
+  void next.offsetWidth;
+  next.classList.add('on');
+  prev.classList.remove('on');
+  ss.layer = ss.layer ? 0 : 1;
+}
+
+/** 手柄是否有任意按键或摇杆输入（用于唤醒屏保） */
+function ssPadActive(pad) {
+  if (!pad) return false;
+  const dz = 0.35;
+  const buttons = pad.buttons || [];
+  for (let i = 0; i < buttons.length; i += 1) {
+    const b = buttons[i];
+    if (b && (b.pressed || (typeof b.value === 'number' && b.value > 0.5))) return true;
+  }
+  const axes = pad.axes || [];
+  for (let i = 0; i < axes.length; i += 1) {
+    if (Math.abs(Number(axes[i]) || 0) > dz) return true;
+  }
+  return false;
+}
+
+/** 绑定空闲检测事件（一次） */
+function bindScreenSaver() {
+  const events = ['mousemove', 'mousedown', 'wheel', 'keydown', 'touchstart', 'pointermove'];
+  for (const ev of events) window.addEventListener(ev, ssKick, { passive: true });
+  // 手柄：pollGamepad 里在有输入时也会调用 ssKick()
+  ss.lastActivity = Date.now();
+}
+
 /* ---------------------------------------------------------- 音效 */
 // 界面音效：Web Audio 实时合成，无外部音频资源。
 // 相比旧版单正弦"滴"声，改为带泛音与柔和包络的音程，听感更接近 Steam 大屏的克制反馈。
@@ -2935,6 +3096,8 @@ function bindUi() {
 }
 
 function onKeyDown(e) {
+  // 刚退出屏保：吞掉这一次按键，避免退出瞬间误开详情/启动游戏
+  if (Date.now() < ss.suppressUntil) { e.preventDefault(); return; }
   const typing = document.activeElement &&
     ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
 
@@ -3173,6 +3336,10 @@ function watchPadHome(pad) {
 function pollGamepad() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   const pad = [...pads].find((p) => p && p.connected);
+  // 手柄有任意输入 → 当作一次活动（唤醒/重置屏保）
+  if (pad && ssPadActive(pad)) ssKick();
+  // 屏保中或刚退出：吞掉本次导航，避免退出瞬间误启动游戏/切换视图
+  if (ss.active || Date.now() < ss.suppressUntil) return;
   // 按键测试：只显示识别结果，绝不触发导航（否则按 A 会直接把游戏启动起来）
   if (state.padTest) { runPadTest(pad); return; }
   // 游戏运行中：手柄完全交给模拟器，界面不再抢 A / B / Start，
@@ -3583,6 +3750,9 @@ async function boot() {
     $('app').classList.remove('is-hidden');
     state.booted = true;
     if (state.games.length) setStatus(`${state.games.length} 个游戏 · 就绪`);
+    // 海报漫游：绑定空闲检测并启动首次 60 秒倒计时
+    bindScreenSaver();
+    ssKickSchedule();
   }, 1650);
 }
 
