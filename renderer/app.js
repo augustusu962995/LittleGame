@@ -1019,7 +1019,6 @@ function hallFeatureGame(list) {
 }
 
 function renderHallTabs() {
-  const total = state.games.length;
   const fav = state.games.filter((g) => g.favorite).length;
   const recent = state.games.filter((g) => g.lastPlayed > 0).length;
 
@@ -1031,14 +1030,13 @@ function renderHallTabs() {
 
   const localCount = state.games.filter((g) => g.external === 'local').length;
 
-  const isAll = state.view === 'all' || state.view === 'home';
+  // 去重：这里不再放「全部游戏」——顶部平台栏已有一个，三处重复。
+  // 本行只保留 本地游戏 / 收藏 / 最近启动 三个快捷筛选。
   const tabs = [
     `<button class="hall-tab ${state.view === 'local' ? 'is-active' : ''}" data-view="local" data-platform="all" style="--tc:#5fd0a8"><i></i>本地游戏<b>${localCount}</b></button>`,
-    `<button class="hall-tab ${isAll && state.platform === 'all' ? 'is-active' : ''}" data-view="all" data-platform="all" style="--tc:var(--gold)"><i></i>全部游戏<b>${total}</b></button>`,
     `<button class="hall-tab ${state.view === 'favorite' ? 'is-active' : ''}" data-view="favorite" data-platform="all" style="--tc:#e88b8b"><i></i>收藏<b>${fav}</b></button>`,
     `<button class="hall-tab ${state.view === 'recent' ? 'is-active' : ''}" data-view="recent" data-platform="all" style="--tc:#8ec5ff"><i></i>最近启动<b>${recent}</b></button>`
   ];
-  // 平台分类统一由顶部横向栏承担，这里只保留视图切换，避免两排重复
   $('hallTabs').innerHTML = tabs.join('');
 }
 
@@ -2324,27 +2322,46 @@ function cycleTab(dir) {
     if (next) { next.click(); focusEl(next); sfx.click(); }
     return;
   }
-  // 手柄 LB/RB：把「顶部主标签」和「平台分类栏」合成一条可循环序列。
-  // 以前只循环 .tab（首页/全库/最近/收藏），红框里的平台分类（全部平台/Switch/世嘉怀旧…）
-  // 手柄根本切不到；现在两排都能逐个走到，且保持 LB/RB 的定义不变。
-  const tabs = [...document.querySelectorAll('.tabs .tab')].filter((el) => el.offsetParent !== null);
-  const pb = [...document.querySelectorAll('#pbTrack .pb-item')].filter((el) => el.offsetParent !== null);
-  const list = [...tabs, ...pb];
+  // 手柄 LB/RB：三行标签合成一条可循环序列，按一下即时切换。
+  //   1) 顶部主标签  .tabs .tab          首页/全部游戏/最近/收藏
+  //   2) 顶部平台栏  #pbTrack .pb-item   全部平台/全部游戏/Switch/各平台分组
+  //   3) 大厅筛选栏  #hallTabs .hall-tab 本地游戏/收藏/最近启动
+  // 每项是 {el, key}，key 用于 click 触发 renderAll 重建 DOM 后重新定位焦点。
+  const buildList = () => {
+    const groups = [
+      ['tab', '.tabs .tab'],
+      ['pb', '#pbTrack .pb-item'],
+      ['hall', '#hallTabs .hall-tab']
+    ];
+    const out = [];
+    for (const [prefix, sel] of groups) {
+      for (const el of document.querySelectorAll(sel)) {
+        if (el.offsetParent === null) continue;   // 隐藏的（如首页里的大厅栏）跳过
+        const id = el.dataset.view || el.dataset.platform || el.dataset.act || '';
+        out.push({ el, key: `${prefix}:${id}` });
+      }
+    }
+    return out;
+  };
+  const list = buildList();
   if (!list.length) return;
-  const cur = list.findIndex((el) => el === state.focusEl
-    || (el.classList.contains('is-active') && el.closest('.tabs')));
+  const cur = list.findIndex((it) => it.el === state.focusEl
+    || (it.el.classList.contains('is-active') && it.key.startsWith('tab:')));
   let nextIdx;
   if (cur < 0) nextIdx = dir > 0 ? 0 : list.length - 1;
   else nextIdx = (cur + dir + list.length) % list.length;
-  const next = list[nextIdx];
-  if (next) {
-    if (next.classList.contains('pb-item')) {
-      // 平台分类按钮：把焦点移过去，不 click（避免一按 LB 就切走当前页）
-      focusEl(next); sfx.move();
-    } else {
-      next.click(); focusEl(next); sfx.click();
-    }
-  }
+  const target = list[nextIdx];
+  if (!target) return;
+  const key = target.key;
+  // 一键切换：所有标签统一 click（平台分类不再只聚焦不切换）。
+  // click 会同步触发 renderAll 重建这三行的 innerHTML，旧元素引用失效，
+  // 因此下一帧用 key 在新 DOM 里找回同一项并重新聚焦。
+  target.el.click();
+  requestAnimationFrame(() => {
+    const fresh = buildList().find((it) => it.key === key);
+    if (fresh) focusEl(fresh.el);
+  });
+  sfx.click();
 }
 
 function scrollPage(sign, amount = 420) {
