@@ -317,6 +317,7 @@ fn library_scan(app: tauri::AppHandle) -> Value {
         if let Some(id) = g.get("id").and_then(|v| v.as_str()) { by_id.insert(id.to_string(), i); }
     }
     let mut added = 0usize;
+    let mut added_ids: Vec<String> = Vec::new();
     for g in games {
         let id = g.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
         if let Some(&i) = by_id.get(&id) {
@@ -327,9 +328,10 @@ fn library_scan(app: tauri::AppHandle) -> Value {
                 }
             }
         } else {
-            by_id.insert(id, merged.len());
+            by_id.insert(id.clone(), merged.len());
             merged.push(g);
             added += 1;
+            added_ids.push(id);
         }
     }
     let scanned_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
@@ -356,6 +358,13 @@ fn library_scan(app: tauri::AppHandle) -> Value {
         "games": visible,
         "scannedAt": lib_after.get("scannedAt").cloned().unwrap_or(Value::Null)
     }));
+
+    // 每添加一次游戏，自动联网搜一次封面：只对本次新增的游戏后台补封面。
+    // covers_fetch_for 内部起后台线程并限流（逐个请求），不阻塞扫描返回；
+    // 找到后通过 game-cover 事件推给界面即时显示。已有的封面不会被覆盖（内部过滤 null）。
+    if !added_ids.is_empty() {
+        extras::covers_fetch_for(&app, &json!(added_ids));
+    }
 
     json!({ "ok": true, "count": total, "added": added })
 }
@@ -456,6 +465,13 @@ fn window_action(window: tauri::Window, action: String) {
             }
         }
         "close" => { let _ = window.close(); }
+        "fullscreen" => {
+            // toggle：已在全屏则退出，否则进入。F11 / 顶部按钮都走这里。
+            let cur = window.is_fullscreen().unwrap_or(false);
+            let _ = window.set_fullscreen(!cur);
+        }
+        "enter_fullscreen" => { let _ = window.set_fullscreen(true); }
+        "exit_fullscreen" => { let _ = window.set_fullscreen(false); }
         _ => {}
     }
 }
