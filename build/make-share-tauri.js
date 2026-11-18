@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * 生成 Rust(Tauri) 版的免安装分享包：build/share/点游-Tauri/
+ * 生成 Rust 版的免安装分享包：build/share/点游/
  *
  *   node build/make-share-tauri.js [版本号]
  *
@@ -21,9 +21,9 @@ const ROOT = path.join(__dirname, '..');
 const RELEASE = ROOT;
 // 现成的封面缩略图：优先从上次完整包复用（这些机器通常没装 Pillow，无法现生成）。
 const THUMB_SOURCE = 'D:/新建文件夹/点游-Tauri/data/covers_thumb';
-const OUT = path.join(__dirname, 'share', '点游-Tauri');
+const OUT = path.join(__dirname, 'share', '点游');
 const EXE = path.join(ROOT, 'tauri-app', 'src-tauri', 'target', 'release', 'dianyou-tauri.exe');
-const MARK = '.dianyou-share-tauri';
+const MARK = '.dianyou-share';
 const version = (process.argv[2] || require(path.join(ROOT, 'package.json')).version).trim();
 
 function die(msg) { console.error('✖ ' + msg); process.exit(1); }
@@ -52,7 +52,7 @@ if (fs.existsSync(OUT) && fs.existsSync(path.join(OUT, MARK))) {
 fs.mkdirSync(OUT, { recursive: true });
 
 // 1. 程序
-copyTree(EXE, path.join(OUT, '点游-Tauri.exe'));
+copyTree(EXE, path.join(OUT, '点游.exe'));
 const resSrc = path.join(ROOT, 'tauri-app', 'src-tauri', 'resources');
 if (fs.existsSync(resSrc)) copyTree(resSrc, path.join(OUT, 'resources'));
 const applist = path.join(ROOT, 'assets', 'steam-applist.json.gz');
@@ -174,11 +174,11 @@ const settings = {
 fs.writeFileSync(path.join(dataDir, 'settings.json'), JSON.stringify(settings, null, 2), 'utf8');
 
 // 5. 说明
-fs.writeFileSync(path.join(OUT, MARK), 'dianyou tauri share build', 'utf8');
+fs.writeFileSync(path.join(OUT, MARK), 'dianyou share build', 'utf8');
 
-fs.writeFileSync(path.join(OUT, '首次使用.txt'), `点游 LittleGame v${version}（Rust 重构版 · 免安装）
+fs.writeFileSync(path.join(OUT, '首次使用.txt'), `点游 LittleGame v${version}（免安装）
 
-【第一步】解压到一个普通目录（例如 D:\\点游-Tauri），双击「点游-Tauri.exe」。
+【第一步】解压到一个普通目录（例如 D:\\点游），双击「点游.exe」。
           不要只把 exe 拖出来，resources / assets / data 必须和 exe 放在同一层。
 
 【第一次打开看到什么】
@@ -211,15 +211,19 @@ fs.writeFileSync(path.join(OUT, '首次使用.txt'), `点游 LittleGame v${versi
   光标移到某个平台分类后按 A 即可进入该分类。
 · 游戏中：整个手柄交给模拟器；按 Alt + Q 返回点游。
 
+【海报漫游（屏保）】
+· 在大厅静止 60 秒，会自动全屏轮播游戏海报；优先放你已经下载的游戏封面。
+· 动一下鼠标、按任意键或手柄任意键，立刻回到大厅。
+
 【注意】
 · 本分享包不含任何游戏 ROM、BIOS 或存档，请使用你自己的文件。
 · Windows 提示「未知发布者」时，点「更多信息 → 仍要运行」。
 · 所有数据都在 data\\ 里，整个文件夹可以搬走；不要单独删除 data。
-· 与 Electron 版（点游.exe）数据格式相同，可以把旧版的 data 目录整个搬过来。
+· 与旧版数据格式相同，可以把旧版的 data 目录整个搬过来。
 `, 'utf8');
 
-fs.writeFileSync(path.join(OUT, '发给朋友的话.txt'), `点游 LittleGame（免安装游戏前端 · Rust 版）
-解压到一个文件夹，双击「点游-Tauri.exe」就能打开，不用安装。
+fs.writeFileSync(path.join(OUT, '发给朋友的话.txt'), `点游 LittleGame（免安装游戏前端）
+解压到一个文件夹，双击「点游.exe」就能打开，不用安装。
 注意：exe 要和 GAME、data、resources 保持同一层，别只把 exe 拖出来。
 
 第一次打开只有官方游戏目录（PC + Switch 的名称和封面，不含游戏文件）。
