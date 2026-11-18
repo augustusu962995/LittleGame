@@ -107,14 +107,48 @@ fn lookup_appid(app: &tauri::AppHandle, title: &str) -> Option<u32> {
     if list.is_empty() { return None; }
     let key = norm(title);
     if key.is_empty() { return None; }
+    // 1) 精确匹配
     if let Some((_, id)) = list.iter().find(|(n, _)| *n == key) { return Some(*id); }
-    // 去掉常见后缀再试一次（"xxx Definitive Edition" / "xxx 重制版"）
-    for suffix in ["definitiveedition", "deluxeedition", "completeedition", "gameoftheyearedition", "remastered", "hd"] {
-        if let Some(stripped) = key.strip_suffix(suffix) {
-            if let Some((_, id)) = list.iter().find(|(n, _)| n == stripped) { return Some(*id); }
+
+    // 2) 剥离开头/结尾的噪音词与版本标识，再精确匹配。
+    //    用户 ROM 名常带这些前后缀，导致和 Steam 官方名对不上。
+    const NOISE_SUFFIX: &[&str] = &[
+        "definitiveedition", "deluxeedition", "completeedition", "gameoftheyearedition",
+        "gotyedition", "anniversaryedition", "collectorsedition", "ultimateedition",
+        "remastered", "remake", "hd", "hdedition", "enhancededition", "digitaldeluxe",
+        "edition", "version", "vga", "repack", "fitgirl", "cracked", "steam edition",
+    ];
+    const NOISE_PREFIX: &[&str] = &[
+        "the", "playstation", "nintendo", "xbox", "pc", "steam",
+    ];
+    let mut candidates: Vec<String> = Vec::new();
+    for s in NOISE_SUFFIX {
+        let s = norm(s);
+        if s.len() >= 2 && key.ends_with(&s) && key.len() > s.len() {
+            candidates.push(key[..key.len() - s.len()].to_string());
         }
     }
-    None
+    for p in NOISE_PREFIX {
+        let p = norm(p);
+        if !p.is_empty() && key.starts_with(&p) && key.len() > p.len() + 2 {
+            candidates.push(key[p.len()..].to_string());
+        }
+    }
+    for c in &candidates {
+        if let Some((_, id)) = list.iter().find(|(n, _)| n == c) { return Some(*id); }
+    }
+
+    // 3) 包含式兜底：名称一方完整包含另一方，且较短者足够长（>=6 字符），避免误匹配。
+    //    例如 "residentevil4" 与 "residentevil4remastered"。
+    let mut best: Option<(usize, u32)> = None;
+    for (n, id) in list {
+        let short = std::cmp::min(n.len(), key.len());
+        if short < 6 { continue; }
+        if n.contains(&key) || key.contains(n) {
+            if short > best.map(|x| x.0).unwrap_or(0) { best = Some((short, *id)); }
+        }
+    }
+    best.map(|x| x.1)
 }
 
 fn steam_cover_url(appid: u32) -> String {
