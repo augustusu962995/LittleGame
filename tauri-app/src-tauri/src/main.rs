@@ -213,8 +213,22 @@ fn library_scan(app: tauri::AppHandle) -> Value {
     use tauri::Emitter;
     let dir = data_dir(&app);
     let settings = read_json(&dir.join("settings.json"), json!({}));
-    let roots: Vec<String> = settings.get("gameRoots").and_then(|v| v.as_array())
+    let mut roots: Vec<String> = settings.get("gameRoots").and_then(|v| v.as_array())
         .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect()).unwrap_or_default();
+    // 新用户往往没设置过游戏目录，直接把 ROM 丢进包里现成的 GAME/ 就点扫描。
+    // 若 gameRoots 为空，自动把 exe 同级的 GAME 目录作为默认扫描根，
+    // 否则明明放了游戏却一个都扫不到（表现为"添加后无反应、无法识别"）。
+    if roots.is_empty() {
+        let mut candidates: Vec<PathBuf> = Vec::new();
+        if let Ok(r) = app.path().resource_dir() { candidates.push(r.join("GAME")); }
+        candidates.push(dir.parent().map(|p| p.join("GAME")).unwrap_or_default());
+        for c in &candidates {
+            if c.is_dir() {
+                roots.push(plain_path(c.clone()).to_string_lossy().to_string());
+                break;
+            }
+        }
+    }
     let platforms = platforms_json(&app);
     let old_lib = read_json(&dir.join("library.json"), json!({ "games": [] }));
     // 保留旧游戏的可变状态（按 id）
@@ -325,6 +339,24 @@ fn library_scan(app: tauri::AppHandle) -> Value {
     let catalog_on = settings.get("catalogEnabled").and_then(|v| v.as_bool()).unwrap_or(true);
     let total = catalog::sync(&dir, catalog_on);
     let _ = app.emit("library-progress", json!({ "phase": "done", "message": format!("扫描完成，新增 {} 个，共 {} 个游戏", added, total) }));
+
+    // 扫描后必须通知前端刷新：前端的 library.onUpdated 监听 library-updated 事件，
+    // 收到后才会 state.games = games + renderAll()。以前这里漏发，导致用户点了
+    // 「重新扫描」后端确实扫到了游戏、library.json 也更新了，但界面毫无反应，
+    // 要重启软件才看得到——表现为"添加游戏后无反应、类目数字不变"。
+    // 构造方式与 library_get 完全一致：读回 sync 后的库，过滤 hidden，逐个 decorate。
+    let lib_after = read_json(&dir.join("library.json"), json!({ "games": [] }));
+    let games_in = lib_after.get("games").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let mut visible: Vec<Value> = Vec::new();
+    for g in &games_in {
+        if g.get("hidden").and_then(|v| v.as_bool()).unwrap_or(false) { continue; }
+        visible.push(library::decorate(&dir, g));
+    }
+    let _ = app.emit("library-updated", json!({
+        "games": visible,
+        "scannedAt": lib_after.get("scannedAt").cloned().unwrap_or(Value::Null)
+    }));
+
     json!({ "ok": true, "count": total, "added": added })
 }
 
