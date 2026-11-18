@@ -2155,12 +2155,35 @@ async function toggleLivingRoom() {
 
 function cycleTab(dir) {
   const inSettings = !$('settingsOverlay').hidden;
-  const sel = inSettings ? '.set-tab' : '.tab';
-  const list = [...document.querySelectorAll(sel)].filter((el) => el.offsetParent !== null);
+  if (inSettings) {
+    const list = [...document.querySelectorAll('.set-tab')].filter((el) => el.offsetParent !== null);
+    if (!list.length) return;
+    const cur = list.findIndex((el) => el.classList.contains('is-active') || el === state.focusEl);
+    const next = list[(cur + dir + list.length) % list.length];
+    if (next) { next.click(); focusEl(next); sfx.click(); }
+    return;
+  }
+  // 手柄 LB/RB：把「顶部主标签」和「平台分类栏」合成一条可循环序列。
+  // 以前只循环 .tab（首页/全库/最近/收藏），红框里的平台分类（全部平台/Switch/世嘉怀旧…）
+  // 手柄根本切不到；现在两排都能逐个走到，且保持 LB/RB 的定义不变。
+  const tabs = [...document.querySelectorAll('.tabs .tab')].filter((el) => el.offsetParent !== null);
+  const pb = [...document.querySelectorAll('#pbTrack .pb-item')].filter((el) => el.offsetParent !== null);
+  const list = [...tabs, ...pb];
   if (!list.length) return;
-  const cur = list.findIndex((el) => el.classList.contains('is-active') || el === state.focusEl);
-  const next = list[(cur + dir + list.length) % list.length];
-  if (next) { next.click(); focusEl(next); sfx.click(); }
+  const cur = list.findIndex((el) => el === state.focusEl
+    || (el.classList.contains('is-active') && el.closest('.tabs')));
+  let nextIdx;
+  if (cur < 0) nextIdx = dir > 0 ? 0 : list.length - 1;
+  else nextIdx = (cur + dir + list.length) % list.length;
+  const next = list[nextIdx];
+  if (next) {
+    if (next.classList.contains('pb-item')) {
+      // 平台分类按钮：把焦点移过去，不 click（避免一按 LB 就切走当前页）
+      focusEl(next); sfx.move();
+    } else {
+      next.click(); focusEl(next); sfx.click();
+    }
+  }
 }
 
 function scrollPage(sign, amount = 420) {

@@ -19,6 +19,28 @@ pub async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
         .flatten()
 }
 
+/// 多选文件（用于快捷方式批量导入）
+pub async fn pick_files(
+    app: tauri::AppHandle,
+    title: String,
+    filters: Vec<(String, Vec<String>)>,
+) -> Option<Vec<String>> {
+    let dlg = app.dialog();
+    let mut b = dlg.file().set_title(title);
+    for (name, exts) in &filters {
+        let refs: Vec<&str> = exts.iter().map(|s| s.as_str()).collect();
+        b = b.add_filter(name.clone(), &refs);
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    b.pick_files(move |list| {
+        let _ = tx.send(list.map(|v| v.into_iter().map(|x| x.to_string()).collect::<Vec<_>>()));
+    });
+    tauri::async_runtime::spawn_blocking(move || rx.recv().ok().flatten())
+        .await
+        .ok()
+        .flatten()
+}
+
 pub async fn pick_file(
     app: tauri::AppHandle,
     title: String,

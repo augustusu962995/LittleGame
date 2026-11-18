@@ -15,6 +15,7 @@ mod library;
 mod extras;
 mod catalog;
 mod guard;
+mod stubs;
 
 // 最近一次启动的游戏 id：金手指面板要按它重建启动计划，找出 RetroArch 的 cheats 目录
 static LAST_GAME: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
@@ -604,19 +605,23 @@ fn emulators_refresh(app: tauri::AppHandle) -> Value {
 }
 
 // 还未在 Rust 侧实现的：明确报错，不做「假成功」
-#[tauri::command] fn library_hanhua() -> Value { extras::unsupported("一键汉化") }
-#[tauri::command] fn import_steam() -> Value { extras::unsupported("Steam 库自动导入") }
-#[tauri::command] fn import_shortcuts() -> Value { extras::unsupported("快捷方式批量导入") }
-#[tauri::command] fn sources_status() -> Value { extras::unsupported("游戏源连接") }
-#[tauri::command] fn sources_save() -> Value { extras::unsupported("游戏源连接") }
-#[tauri::command] fn sources_sync() -> Value { extras::unsupported("游戏源同步") }
-#[tauri::command] fn sources_import_list() -> Value { extras::unsupported("游戏源清单") }
-#[tauri::command] fn sources_template() -> Value { extras::unsupported("游戏源模板") }
-#[tauri::command] fn sources_clear_list() -> Value { extras::unsupported("游戏源清单") }
+#[tauri::command] fn library_hanhua(app: tauri::AppHandle) -> Value { stubs::library_hanhua(&app) }
+#[tauri::command] fn import_steam(app: tauri::AppHandle) -> Value { stubs::import_steam(&app) }
+#[tauri::command] async fn import_shortcuts(app: tauri::AppHandle) -> Value { stubs::import_shortcuts(&app).await }
+#[tauri::command] fn sources_status(app: tauri::AppHandle, force: Option<bool>) -> Value {
+    stubs::sources_status(&app, force.unwrap_or(false))
+}
+#[tauri::command] fn sources_save(app: tauri::AppHandle, patch: Value) -> Value { stubs::sources_save(&app, &patch) }
+#[tauri::command] fn sources_sync(app: tauri::AppHandle) -> Value { stubs::sources_sync(&app) }
+#[tauri::command] async fn sources_import_list(app: tauri::AppHandle) -> Value { stubs::sources_import_list(&app).await }
+#[tauri::command] fn sources_template(app: tauri::AppHandle) -> Value { stubs::sources_template(&app) }
+#[tauri::command] fn sources_clear_list(app: tauri::AppHandle) -> Value { stubs::sources_clear_list(&app) }
 #[tauri::command] fn catalog_status(app: tauri::AppHandle) -> Value { catalog::catalog_status(&app) }
 #[tauri::command] fn catalog_refresh(app: tauri::AppHandle) -> Value { catalog::catalog_refresh(&app) }
 #[tauri::command] fn catalog_toggle(app: tauri::AppHandle, enabled: bool) -> Value { catalog::catalog_toggle(&app, enabled) }
-#[tauri::command] fn metadata_refresh() -> Value { extras::unsupported("联网元数据刮削") }
+#[tauri::command] fn metadata_refresh(app: tauri::AppHandle, opts: Option<Value>) -> Value {
+    stubs::metadata_refresh(&app, &opts.unwrap_or(json!({})))
+}
 
 // ---------------------------------------------------------------- 第 4 层：启动 / 接管 / 更新
 

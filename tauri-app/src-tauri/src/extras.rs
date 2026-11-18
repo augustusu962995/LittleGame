@@ -593,7 +593,7 @@ pub fn help_open(app: &tauri::AppHandle) -> Value {
 
 /* ============================================================ 本地导入 */
 
-fn append_games(app: &tauri::AppHandle, fresh: Vec<Value>, settings_key: &str, path_key: &str, dir: Option<&str>) -> Value {
+pub(crate) fn append_games(app: &tauri::AppHandle, fresh: Vec<Value>, settings_key: &str, path_key: &str, dir: Option<&str>) -> Value {
     let dir_data = data_dir(app);
     let mut lib = read_json(&dir_data.join("library.json"), json!({ "games": [] }));
     let mut added = 0;
@@ -769,6 +769,7 @@ pub fn import_info(app: &tauri::AppHandle) -> Value {
 
 /* ============================================================ 暂不支持（明确报错） */
 
+#[allow(dead_code)] // 全部 stub 已补齐；保留备用（未来新功能临时占位）
 pub fn unsupported(feature: &str) -> Value {
     json!({
         "ok": false,

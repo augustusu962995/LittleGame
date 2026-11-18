@@ -17,7 +17,10 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
-const RELEASE = 'D:/点游';                       // 正在运行的正式版数据（含最新目录与封面）
+// 官方目录数据取仓库内 data/（受 git 管理、最稳妥）；D:/点游 正式版目录在部分机器上不存在。
+const RELEASE = ROOT;
+// 现成的封面缩略图：优先从上次完整包复用（这些机器通常没装 Pillow，无法现生成）。
+const THUMB_SOURCE = 'D:/新建文件夹/点游-Tauri/data/covers_thumb';
 const OUT = path.join(__dirname, 'share', '点游-Tauri');
 const EXE = path.join(ROOT, 'tauri-app', 'src-tauri', 'target', 'release', 'dianyou-tauri.exe');
 const MARK = '.dianyou-share-tauri';
@@ -57,6 +60,15 @@ if (fs.existsSync(applist)) {
   fs.mkdirSync(path.join(OUT, 'assets'), { recursive: true });
   copyTree(applist, path.join(OUT, 'assets', 'steam-applist.json.gz'));
 }
+
+// 1.5 GAME/ 按平台建好空文件夹：用户下载后直接把 ROM 丢进对应目录，
+//     再到「设置 → 游戏库 → 添加游戏目录」选中这个 GAME 文件夹扫描即可。
+//     只建扫描器真正识别的本地目录；Steam/EPIC 等是平台账号，不是本地文件夹。
+const GAME_DIRS = ['3DS','DC','FC','GBA','JIEJI','MD','Naomi','PS1','PS2','PS3',
+                   'PSP','Saturn','SFC','SWITCH','WIIU','windows'];
+const gameRoot = path.join(OUT, 'GAME');
+for (const d of GAME_DIRS) fs.mkdirSync(path.join(gameRoot, d), { recursive: true });
+console.log(`  已建 GAME/ 空目录 ${GAME_DIRS.length} 个（放 ROM 用）`);
 
 // 2. data：官方目录 + 只有目录真正引用到的封面
 const dataDir = path.join(OUT, 'data');
@@ -106,9 +118,28 @@ for cur, dirs, files in os.walk(src_root):
 print('缩略图 %d 张' % n)
 `;
 const thumbDir = path.join(dataDir, 'covers_thumb');
-execFileSync('python', ['-c', thumbPy, path.join(dataDir, 'covers'), thumbDir, '300'], {
-  stdio: 'inherit', cwd: ROOT
-});
+// 优先复用现成的缩略图（无需 Pillow）；只复制官方目录引用到的那些
+const liveThumb = THUMB_SOURCE;
+let reused = 0;
+let missingThumb = 0;
+for (const item of [...(catalog.steam || []), ...(catalog.switch || [])]) {
+  const rel = String(item.cover || '').replace(/\\/g, '/');
+  if (!rel) continue;
+  const stem = rel.replace(/\.[^.]+$/, '') + '.jpg';
+  const src = path.join(liveThumb, stem);
+  if (!fs.existsSync(src)) { missingThumb += 1; continue; }
+  const dest = path.join(thumbDir, stem);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.copyFileSync(src, dest);
+  reused += 1;
+}
+console.log(`  复用现成缩略图 ${reused} 张，缺失 ${missingThumb} 张`);
+// 兜底：若一张都没复用成功（全新环境没有现成缩略图），才调用 Python 现生成
+if (reused === 0 && coverFiles > 0) {
+  execFileSync('python', ['-c', thumbPy, path.join(dataDir, 'covers'), thumbDir, '300'], {
+    stdio: 'inherit', cwd: ROOT
+  });
+}
 
 // 4. 干净设置：清空个人路径，首次启动是窗口模式
 const settings = {
@@ -155,12 +186,17 @@ fs.writeFileSync(path.join(OUT, '首次使用.txt'), `点游 LittleGame v${versi
   只有名称、资料和官方封面，不含任何游戏文件。点 PC 条目会打开 Steam 官方商店页。
 · 想玩自己的游戏，按下面两步添加。
 
-【添加游戏】
-1. 把游戏按平台分好文件夹，例如：
-     D:\\我的游戏\\FC\\xxx.nes
-     D:\\我的游戏\\GBA\\xxx.gba
-     D:\\我的游戏\\PS1\\xxx.cue
-2. 打开 设置 → 游戏库 → 添加游戏目录，选中 D:\\我的游戏，然后点「重新扫描」。
+【添加游戏】最省事的办法（已帮你建好目录）
+1. 本包里有一个 GAME 文件夹，里面按平台分好了空目录：
+     GAME\\FC\\      放红白机 .nes / .zip
+     GAME\\GBA\\     放 GBA .gba / .zip
+     GAME\\JIEJI\\   放街机 .zip
+     GAME\\SWITCH\\  放 .nsp / .xci
+     GAME\\PS1\\     放 .cue / .chd / .iso   ……以此类推
+   把你的 ROM 直接丢进对应平台的文件夹即可（不用自己建目录）。
+2. 打开 设置 → 游戏库 → 添加游戏目录，选中这个 GAME 文件夹，点「重新扫描」。
+   · 只有 ROM 文件名规则的平台才认，放错目录不会识别。
+   · 也可以把 GAME 整个挪到别处（例如 D:\\我的游戏），添加目录时选新位置就行。
 
 【添加电脑游戏（不用整理目录）】
 · 设置里点「添加本地游戏文件夹」，选一个游戏目录，程序会自动找出真正的启动程序。
@@ -170,7 +206,9 @@ fs.writeFileSync(path.join(OUT, '首次使用.txt'), `点游 LittleGame v${versi
 · 设置 → 模拟器 → 指定模拟器根目录（例如 RetroArch 所在文件夹），程序会自动识别。
 
 【手柄与按键】
-· 界面里：Y 回主页面、A 确认、B 返回、LB/RB 切标签、Start 设置。
+· 界面里：十字键/左摇杆移动光标、A 确认、B 返回、Y 回主页面、Start 设置。
+· LB/RB：在「首页/全库游戏/最近/收藏」和红框里的平台分类之间逐个切换；
+  光标移到某个平台分类后按 A 即可进入该分类。
 · 游戏中：整个手柄交给模拟器；按 Alt + Q 返回点游。
 
 【注意】
@@ -181,10 +219,20 @@ fs.writeFileSync(path.join(OUT, '首次使用.txt'), `点游 LittleGame v${versi
 `, 'utf8');
 
 fs.writeFileSync(path.join(OUT, '发给朋友的话.txt'), `点游 LittleGame（免安装游戏前端 · Rust 版）
-解压后双击「点游-Tauri.exe」就能打开，不用安装。
-第一次打开只有官方游戏目录，自己的游戏这样加：
-设置 → 游戏库 → 添加游戏目录，选你放 ROM 的文件夹，再点「重新扫描」。
-Windows 要是提示「未知发布者」，点「更多信息 → 仍要运行」。
+解压到一个文件夹，双击「点游-Tauri.exe」就能打开，不用安装。
+注意：exe 要和 GAME、data、resources 保持同一层，别只把 exe 拖出来。
+
+第一次打开只有官方游戏目录（PC + Switch 的名称和封面，不含游戏文件）。
+想玩自己的游戏，两步搞定：
+1. 把 ROM 丢进包里现成的 GAME 文件夹，例如：
+     GAME\\FC\\xxx.nes      GAME\\GBA\\xxx.gba
+     GAME\\JIEJI\\xxx.zip（街机）   GAME\\SWITCH\\xxx.nsp
+   （文件夹已经按平台分好了，不用自己建；用不上的空着就行）
+2. 设置 → 游戏库 → 添加游戏目录，选中这个 GAME 文件夹，点「重新扫描」。
+
+手柄：十字键移动、A 确认、B 返回、Y 回主页、LB/RB 切平台分类、Start 设置。
+Windows 提示「未知发布者」时，点「更多信息 → 仍要运行」。
+下载/使用有问题发邮件到 whywsmzj@qq.com。
 `, 'utf8');
 
 let bytes = 0;

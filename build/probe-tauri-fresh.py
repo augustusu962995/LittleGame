@@ -14,6 +14,12 @@ import urllib.request
 PORT = 9411
 SRC = r'C:\Users\Administrator\WorkBuddy\2026-11-08-19-39-53\dianyou\build\share\点游-Tauri'
 DST = r'D:\tmp-dianyou-fresh'
+
+# 可选：python probe-tauri-fresh.py <要测的目录> <临时副本目录>
+if len(sys.argv) >= 2:
+    SRC = sys.argv[1]
+if len(sys.argv) >= 3:
+    DST = sys.argv[2]
 SHOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shots', 'tauri-fresh-catalog.png')
 SHOT_ALL = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shots', 'tauri-fresh-all.png')
 
