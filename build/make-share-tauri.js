@@ -19,8 +19,9 @@ const { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 // 官方目录数据取仓库内 data/（受 git 管理、最稳妥）；D:/点游 正式版目录在部分机器上不存在。
 const RELEASE = ROOT;
-// 现成的封面缩略图：优先从上次完整包复用（这些机器通常没装 Pillow，无法现生成）。
-const THUMB_SOURCE = 'D:/新建文件夹/点游-Tauri/data/covers_thumb';
+// 现成的封面缩略图：优先从正式版目录复用（这些机器通常没装 Pillow，无法现生成）。
+// 旧路径 D:/新建文件夹/点游-Tauri 已被清理，改指向现行正式版 D:/点游。
+const THUMB_SOURCE = 'D:/点游/data/covers_thumb';
 const OUT = path.join(__dirname, 'share', '点游');
 const EXE = path.join(ROOT, 'tauri-app', 'src-tauri', 'target', 'release', 'dianyou-tauri.exe');
 const MARK = '.dianyou-share';
@@ -207,8 +208,8 @@ fs.writeFileSync(path.join(OUT, '首次使用.txt'), `点游 LittleGame v${versi
 
 【手柄与按键】
 · 界面里：十字键/左摇杆移动光标、A 确认、B 返回、Y 回主页面、Start 设置。
-· LB/RB：在「首页/全库游戏/最近/收藏」和红框里的平台分类之间逐个切换；
-  光标移到某个平台分类后按 A 即可进入该分类。
+· LB/RB：在三行标签之间循环——顶部「首页/全部游戏/最近/收藏」、平台分类
+  （全部平台/Switch 等）、大厅里的「本地游戏/收藏/最近启动」；按一下即时切换到该项。
 · 游戏中：整个手柄交给模拟器；按 Alt + Q 返回点游。
 
 【海报漫游（屏保）】
@@ -234,7 +235,7 @@ fs.writeFileSync(path.join(OUT, '发给朋友的话.txt'), `点游 LittleGame（
    （文件夹已经按平台分好了，不用自己建；用不上的空着就行）
 2. 设置 → 游戏库 → 添加游戏目录，选中这个 GAME 文件夹，点「重新扫描」。
 
-手柄：十字键移动、A 确认、B 返回、Y 回主页、LB/RB 切平台分类、Start 设置。
+手柄：十字键移动、A 确认、B 返回、Y 回主页、LB/RB 三行标签一键切换、Start 设置。
 Windows 提示「未知发布者」时，点「更多信息 → 仍要运行」。
 下载/使用有问题发邮件到 whywsmzj@qq.com。
 `, 'utf8');
