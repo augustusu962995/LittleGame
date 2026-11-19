@@ -111,18 +111,25 @@ node build/build-tauri-frontend.js --no-obf  # 明文版（调试用）
 
 ### ✅ 官网落地页方案（2026-11-19 采用）
 
-**用仓库根目录 `README.md` 当落地页**，Gitee 仓库首页直接可见，零账号依赖、零托管成本。
+**双入口**：仓库 README 落地页（零账号依赖）+ 资料库团队空间官网（多账号可编辑）。
 
-- 下载按钮指向 Gitee Release 直链：`https://gitee.com/one1eno/dianyou/releases/download/v1.20.7/dianyou-1.20.7-win64.zip`
-  —— 只要 Gitee 仓库在、Release 在，用户就能下载，跟 WorkBuddy 账号无关
-- 截图用仓库内相对路径 `dianyou-site/assets/*.jpg`，Gitee 会直接渲染
-- 完整版官网源文件仍在 `dianyou-site/`，随源码走；改官网先改这里，再同步到 `D:\点游官网\`
-- **发版后固定动作**：上传新 zip 到 Gitee Release → 改 `dianyou-site/index.html` 的版本号和直链
-  → 同步改 `README.md` 的下载表格版本号和直链 → commit/push
+**入口 A — Gitee README**：仓库根目录 `README.md`，Gitee 首页直接可见，下载走 Release 直链
+`https://gitee.com/one1eno/dianyou/releases/download/v1.20.7/dianyou-1.20.7-win64.zip`。
+截图用仓库相对路径 `dianyou-site/assets/*.jpg`。前提：仓库保持**公开**。
 
-⚠️ 前提：仓库必须保持**公开**。转私有会让 README 落地页和 Release 直链对外不可见。
+**入口 B — 资料库团队空间（多账号可编辑，2026-11-19 建成）**：
+- 访问：https://workbuddy.link/p/OTYI5MwGyV6YWU0lOZe0fW （对外发这个）
+- 团队空间「点游官网」`LNXRo3Es2rY63BTNu6ecbc`，页面节点 `OTYI5MwGyV6YWU0lOZe0fW`，编辑态 `/space/d/OTYI5MwGyV6YWU0lOZe0fW`
+- 原理：WorkBuddy 权限**按账号**授予、不按设备。要让本机任意账号都能改，就把它加为空间成员（editor）：
+  成员登录一次、打开 editor 邀请链接加入即可。邀请链接约 7 天过期，过期在空间里重新生成
+- 页面内容用的是图片公网直链版（原 5 张图/二维码已传 COS）；改版走页面增量编辑，editor 权限够用；
+  整包重新导入需 admin
+- 官网源文件始终是 `dianyou-site/`：改官网先改这里 → 若改的是结构/样式，需同步重传到团队空间页面
 
-旧 WorkBuddy 分享链接仍需原账号才能发布，但已不是唯一入口——把 README 链接发给用户即可。
+**发版后固定动作**：上传新 zip 到 Gitee Release → 改 `dianyou-site/index.html` 的版本号和直链
+→ 同步改 `README.md` 和团队空间官网页面的版本号/直链 → commit/push。
+
+旧 WorkBuddy 分享链接仍需原账号才能发布，已不是唯一入口。
 
 ---
 

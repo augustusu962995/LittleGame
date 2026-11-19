@@ -16,6 +16,8 @@
 | 本地交付包 | `D:\点游\`（18MB exe 已换成 7.2MB 新 exe） |
 | 官网 | 源文件已同步进仓库 `dianyou-site/`（v1.20.7，下载链接已改为 Gitee Release 直链，不依赖发布站账号） |
 | 官网落地页 | ✅ 已新建仓库根目录 `README.md`：介绍 + 截图 + Release 直链，Gitee 仓库首页直接可见，零账号依赖 |
+| **官网新线上（多账号可编辑）** | ✅ https://workbuddy.link/p/OTYI5MwGyV6YWU0lOZe0fW （2026-11-19 发布，公开可见） |
+| 官网协作空间 | 团队空间「点游官网」`LNXRo3Es2rY63BTNu6ecbc`，页面节点 `OTYI5MwGyV6YWU0lOZe0fW`；编辑邀请链接约 7 天有效，需定期重发 |
 | 官网线上 | ⚠️ 旧 WorkBuddy 分享链接仍需原账号；**Gitee Pages 已停服，此路作废**（见下） |
 | 官网旧应用归属 | 应用 `wbapp_R3AemlaBv5irLq8OWkxDqW`，链接 `https://dianyou-game.app.workbuddy.host/?sharecode=P24MSQS5DL`。发布它的 WorkBuddy 账号 ID = `ffde56df-7562-4558-b7f9-ef1f25a6a66a`（见下） |
 | update.json | 按设计未改，老用户不会自动更新到 Rust 版（避免覆盖 data） |
@@ -27,7 +29,17 @@
   `cloudstudio-deploy-history/` 里该工作区的两条记录 appId 就是 `wbapp_R3AemlaBv5irLq8OWkxDqW`
 - 当前（新设备）账号 ID = `279b00b6-18ea-417e-b77b-5ba47de2f266`，与发布账号不同 → 这就是 `SITES_ACCOUNT_MISMATCH` 的根因
 - 要更新旧官网须切回 `ffde56df...` 那个账号登录（登录标识/邮箱存在 WorkBuddy 服务端，本地无映射，只能在「设置—数据管理—发布的应用」里确认）
-- 已决定不以旧官网为唯一入口，改用仓库 README 落地页
+- 已决定不以旧官网为唯一入口，改用仓库 README 落地页 + 资料库团队空间官网
+
+### ✅ 多账号可编辑的官网（2026-11-19 建成，取代旧发布站）
+- 需求：这台电脑上登录的任意 WorkBuddy 账号都能编辑官网
+- 机制：WorkBuddy 权限按**账号**授予、不按设备，故用团队空间 + editor 邀请链接实现
+- 团队空间「点游官网」`LNXRo3Es2rY63BTNu6ecbc`；页面节点 `OTYI5MwGyV6YWU0lOZe0fW`
+- 对外访问：https://workbuddy.link/p/OTYI5MwGyV6YWU0lOZe0fW （已设 org_and_public）
+- 编辑态：https://www.workbuddy.cn/space/d/OTYI5MwGyV6YWU0lOZe0fW
+- 每个要编辑的账号登录一次、打开 editor 邀请链接加入即可；邀请链接约 7 天过期，过期在空间里重新生成
+- 页面内容是图片直链版（5 张图/二维码已传公网直链），改版直接编辑页面节点；源文件仍在 `dianyou-site/`，改后需同步重传
+- ⚠️ 重新导入整包需 admin；editor 只能走 AI 增量编辑
 
 ### ⚠️ Gitee Pages 已下线（2026-11-19 核实，原方案作废）
 - 官方公告 gitee.io：「Gitee Pages 服务已下线，恢复时间暂无计划」
