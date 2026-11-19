@@ -1,6 +1,6 @@
 # 点游 · 当前状态快照
 
-> 最后更新：2026-11-19 18:40
+> 最后更新：2026-11-19 20:30
 > 这份文件随源码一起推送到 Gitee。换设备/换 AI 后先看这里，再看 RUNBOOK.md。
 > **核实平台数据请以后台实际页面为准，不要用 AI 的记忆或截图 OCR 猜。**
 
@@ -15,8 +15,15 @@
 | 包名 | `dianyou-1.20.7-win64.zip`（86.9 MB，单卷，匿名下载已验证） |
 | 本地交付包 | `D:\点游\`（18MB exe 已换成 7.2MB 新 exe） |
 | 官网 | 源文件已同步进仓库 `dianyou-site/`（v1.20.7，下载链接已改为 Gitee Release 直链，不依赖发布站账号） |
-| 官网线上 | ⚠️ 旧 WorkBuddy 分享链接仍需原账号；Gitee Pages 待人工开通（需登录 Gitee 网页，见 RUNBOOK 第 3 节） |
+| 官网落地页 | ✅ 已新建仓库根目录 `README.md`：介绍 + 截图 + Release 直链，Gitee 仓库首页直接可见，零账号依赖 |
+| 官网线上 | ⚠️ 旧 WorkBuddy 分享链接仍需原账号；**Gitee Pages 已停服，此路作废**（见下） |
 | update.json | 按设计未改，老用户不会自动更新到 Rust 版（避免覆盖 data） |
+
+### ⚠️ Gitee Pages 已下线（2026-11-19 核实，原方案作废）
+- 官方公告 gitee.io：「Gitee Pages 服务已下线，恢复时间暂无计划」
+- Gitee 官方 issue #ID1EVM（2025-10-11）回复：「Gitee Pages 功能已经下架」
+- 实测：账号「帐号管理」页无实名认证项、仓库「服务」下拉 14 项无 Pages、`/pages` 等路径全 404、Pages API 405
+- 结论：RUNBOOK 第 3 节「Gitee Pages 脱钩方案」不可行，**不要再尝试开通**；官网落地页改走仓库 README.md
 
 ### v1.20.7 加固内容
 - 前端混淆（app.js 138KB→279KB）
@@ -77,6 +84,6 @@
 
 ## 待用户拍板
 
-1. **官网发布**：A 用原 WorkBuddy 账号 / B 改 Gitee Pages 脱钩（推荐 B）
-2. **Gitee 仓库是否转私有**：公开仓库里 `renderer/app.js` 明文可读，混淆只防改包不防抄源码
+1. **官网发布**：~~A 原 WorkBuddy 账号 / B Gitee Pages~~ → 已定：仓库 README.md 当落地页（Gitee Pages 已停服）；若日后要独立域名另议
+2. **Gitee 仓库是否转私有**：公开仓库里 `renderer/app.js` 明文可读，混淆只防改包不防抄源码（⚠️ 注意：转私有会导致 README 落地页与 Release 直链对外不可见）
 3. **闲鱼卖什么**：只有软件 / 有实物 / 两者都有
