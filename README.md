@@ -35,7 +35,7 @@
 
 | 首页 | 游戏大厅 |
 |---|---|
-| ![点游首页](dianyou-site/assets/home.jpg) | ![游戏大厅](dianyou-site/assets/hall.jpg) |
+| ![点游首页（Rust 版）](dianyou-site/assets/home-rust.jpg) | ![游戏封面墙（Rust 版）](dianyou-site/assets/hall-wall-rust.jpg) |
 
 | 金手指面板 | 按键说明 |
 |---|---|

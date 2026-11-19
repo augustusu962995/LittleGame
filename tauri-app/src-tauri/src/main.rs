@@ -340,7 +340,14 @@ fn library_scan(app: tauri::AppHandle) -> Value {
     // 扫描只处理本机 ROM，官方目录条目要重新并回去（否则一扫描目录条目就全没了）
     let catalog_on = settings.get("catalogEnabled").and_then(|v| v.as_bool()).unwrap_or(true);
     let total = catalog::sync(&dir, catalog_on);
-    let _ = app.emit("library-progress", json!({ "phase": "done", "message": format!("扫描完成，新增 {} 个，共 {} 个游戏", added, total) }));
+    // 认领磁盘上已有的封面：重新扫描/覆盖 GAME 包后，新条目 cover 为空，
+    // 但 covers/ 里其实躺着封面（按 id 或 appid 命名）。纯本地补回，零网络。
+    let mut after = read_json(&dir.join("library.json"), json!({ "games": [] }));
+    let adopted = library::adopt_local_covers(&dir, &mut after);
+    if adopted > 0 {
+        let _ = write_json(&dir.join("library.json"), &after);
+    }
+    let _ = app.emit("library-progress", json!({ "phase": "done", "message": format!("扫描完成，新增 {} 个，认领封面 {} 张，共 {} 个游戏", added, adopted, total) }));
 
     // 扫描后必须通知前端刷新：前端的 library.onUpdated 监听 library-updated 事件，
     // 收到后才会 state.games = games + renderAll()。以前这里漏发，导致用户点了
@@ -550,8 +557,55 @@ fn perf_restore(app: tauri::AppHandle, file: String) -> Value {
     extras::perf_restore(&app, &file)
 }
 
+/// 一键认领磁盘上已有封面（老用户修复用，纯本地零网络）
 #[tauri::command]
-fn covers_fetch(app: tauri::AppHandle) -> Value { extras::covers_fetch(&app) }
+fn covers_adopt(app: tauri::AppHandle) -> Value {
+    let dir = data_dir(&app);
+    let mut lib = read_json(&dir.join("library.json"), json!({ "games": [] }));
+    let n = library::adopt_local_covers(&dir, &mut lib);
+    if n > 0 {
+        let _ = write_json(&dir.join("library.json"), &lib);
+        // 推给界面刷新，免去重启
+        let mut visible = Vec::new();
+        if let Some(arr) = lib.get("games").and_then(|v| v.as_array()) {
+            for g in arr {
+                if g.get("hidden").and_then(|v| v.as_bool()).unwrap_or(false) { continue; }
+                visible.push(library::decorate(&dir, g));
+            }
+        }
+        let _ = app.emit("library-updated", json!({
+            "games": visible,
+            "scannedAt": lib.get("scannedAt").cloned().unwrap_or(Value::Null)
+        }));
+    }
+    json!({ "ok": true, "adopted": n })
+}
+
+#[tauri::command]
+fn covers_fetch(app: tauri::AppHandle) -> Value {
+    // 先把磁盘上已有的封面认领回来（零网络、立刻可见），再联网补缺的。
+    // 否则用户点「补封面」只看到转圈，本地明明有图却还在等网络。
+    let dir = data_dir(&app);
+    let mut lib = read_json(&dir.join("library.json"), json!({ "games": [] }));
+    let adopted = library::adopt_local_covers(&dir, &mut lib);
+    if adopted > 0 {
+        let _ = write_json(&dir.join("library.json"), &lib);
+        let mut visible = Vec::new();
+        if let Some(arr) = lib.get("games").and_then(|v| v.as_array()) {
+            for g in arr {
+                if g.get("hidden").and_then(|v| v.as_bool()).unwrap_or(false) { continue; }
+                visible.push(library::decorate(&dir, g));
+            }
+        }
+        let _ = app.emit("library-updated", json!({
+            "games": visible,
+            "scannedAt": lib.get("scannedAt").cloned().unwrap_or(Value::Null)
+        }));
+    }
+    let mut r = extras::covers_fetch(&app);
+    if let Some(o) = r.as_object_mut() { o.insert("adopted".into(), json!(adopted)); }
+    r
+}
 
 #[tauri::command]
 fn covers_fetch_one(app: tauri::AppHandle, id: String) -> Value {
@@ -861,7 +915,7 @@ fn main() {
             help_open, perf_status, perf_apply, perf_restore,
             cheats_open, cheats_info, cheats_load, cheats_save, cheats_open_folder,
             cheats_restart, cheats_close,
-            covers_fetch, covers_fetch_one, covers_fetch_appid, covers_fetch_for,
+            covers_fetch, covers_fetch_one, covers_fetch_appid, covers_fetch_for, covers_adopt,
             emulators_refresh, import_steam, import_shortcuts, library_add_local_folder,
             library_add_local_exe, library_remove_local_folder, import_info,
             sources_status, sources_save, sources_sync, sources_import_list,
@@ -875,6 +929,20 @@ fn main() {
             // 注册数据目录到 asset:// 协议 scope（封面、localCover 都在这里）
             let data = data_dir(&app.handle());
             let _ = app.asset_protocol_scope().allow_directory(&data, true);
+
+            // 启动时自动认领磁盘上已有封面：覆盖 GAME 包 / 重新扫描后，
+            // 新条目 cover 为空但 covers/ 里其实有图，纯本地补回、零网络。
+            // 只补空的，不覆盖用户自定义封面与已有封面。
+            {
+                let p = data.join("library.json");
+                if p.is_file() {
+                    let mut lib = read_json(&p, json!({ "games": [] }));
+                    let n = library::adopt_local_covers(&data, &mut lib);
+                    if n > 0 {
+                        let _ = write_json(&p, &lib);
+                    }
+                }
+            }
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.show();
             }
