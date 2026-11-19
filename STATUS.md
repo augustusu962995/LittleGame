@@ -14,8 +14,8 @@
 | Gitee | https://gitee.com/one1eno/dianyou/releases/tag/v1.20.7 |
 | 包名 | `dianyou-1.20.7-win64.zip`（86.9 MB，单卷，匿名下载已验证） |
 | 本地交付包 | `D:\点游\`（18MB exe 已换成 7.2MB 新 exe） |
-| 官网 | ⚠️ 本地 `D:\点游官网\` 已改到 v1.20.7，**线上未同步** |
-| 官网卡点 | 发布应用 `wbapp_R3AemlaBv5irLq8OWkxDqW` 属于另一个 WorkBuddy 账号，`SITES_ACCOUNT_MISMATCH`，需用户拍板 A（用原账号）或 B（改 Gitee Pages 脱钩） |
+| 官网 | 源文件已同步进仓库 `dianyou-site/`（v1.20.7，下载链接已改为 Gitee Release 直链，不依赖发布站账号） |
+| 官网线上 | ⚠️ 旧 WorkBuddy 分享链接仍需原账号；Gitee Pages 待人工开通（需登录 Gitee 网页，见 RUNBOOK 第 3 节） |
 | update.json | 按设计未改，老用户不会自动更新到 Rust 版（避免覆盖 data） |
 
 ### v1.20.7 加固内容

@@ -6,10 +6,24 @@
 
 ---
 
-## 0. 换设备后的第一句话（直接复制给新 AI）
+## 0. 换设备 / 换账号 / 换 AI 后的第一句话（直接整段复制）
 
-> 我在接手点游项目。请先完整读 `RUNBOOK.md` 和 `STATUS.md`，按里面的顺序核对源码、凭据、账号、进度，
-> 然后告诉我当前卡在哪一步。**不要凭猜测操作**，尤其不要重新建官网应用、不要改 `update.json`、不要删旧 Release。
+> 我在接手点游项目，是新设备 / 新账号 / 新 AI。请按顺序做，不要凭记忆或猜测：
+> 1. 完整读仓库根目录的 `RUNBOOK.md` 和 `STATUS.md`，这两份是唯一事实源。
+> 2. 核对源码：`git clone https://gitee.com/one1eno/dianyou.git`，确认 HEAD 版本与 STATUS.md 一致。
+> 3. 核对凭据：让我把 `.gitee.json` 和 `keys/private.pem` 放好（或告诉我缺失），再继续。
+> 4. 核对账号：Gitee 用 token；快手「点游 LittleGame」、闲鱼「leorange」、淘宝需我重新扫码。
+> 5. 核对进度：以 `STATUS.md` + 各平台后台实时数据为准，**不要信 AI 本地 memory**。
+> 6. 先告诉我「现在卡在哪一步、下一步该干什么」，等我确认后再动手。
+>
+> 硬性禁令：不要重新创建官网应用（老链接会失效）；不要改 `update.json`；不要删 v1.18.5~v1.19.2 旧 Release；
+> 不要把 `.gitee.json`、`keys/private.pem` 提交进仓库（仓库是公开的）。
+
+### 如果换了 WorkBuddy 账号（官网发布那道坎）
+
+官网目录 `D:\点游官网` 绑定的应用属于**另一个 WorkBuddy 账号**，新账号发布会报 `SITES_ACCOUNT_MISMATCH`。
+换账号后**先不要重试发布、也不要重建应用**，跳到本手册第 3 节「官网已知坑」，按 A/B 两条路之一处理。
+代码和本地文件都不受影响，只有「发布」这一步需要账号权限。
 
 ---
 
@@ -77,6 +91,25 @@ node build/build-tauri-frontend.js --no-obf  # 明文版（调试用）
 **两条路，必须二选一（需要用户拍板）：**
 - **A. 保持现状**：记住「官网必须用当初那个 WorkBuddy 账号登录才能发」，把该账号写进密码管理器。缺点：永远绑一个账号。
 - **B. 彻底脱钩（推荐）**：官网改到不依赖 WorkBuddy 账号的托管，例如 Gitee Pages（复用已有的 `one1eno` token）或自有域名。这样换设备只要 Gitee 凭据就能发，跟源码同一套。
+
+### 官网脱钩方案（2026-11-19 采用）
+
+**核心改动：官网下载链接改为 Gitee Release 直链，不再依赖任何 WorkBuddy 发布账号。**
+
+- 官网源文件同步进仓库 `dianyou-site/`，随源码一起走；每次改官网先改这里，再同步到 `D:\点游官网\`
+- 下载按钮指向 `https://gitee.com/one1eno/dianyou/releases/download/v1.20.7/dianyou-1.20.7-win64.zip`
+  —— 只要 Gitee 仓库在、Release 在，用户就能下载，跟 WorkBuddy 账号无关
+- 发版后固定动作：把新 zip 上传 Gitee Release（旧流程已有），再把 `dianyou-site/index.html` 的版本号和直链改掉、commit/push
+
+**还剩一步需要人工做（一次性）**：开通 Gitee Pages，把 `dianyou-site/` 作为站点目录发布，
+以后 push 即更新。Gitee Pages 的 API 被限制（405），需要在网页端登录操作：
+1. 浏览器登录 Gitee（one1eno）
+2. 打开 https://gitee.com/one1eno/dianyou → 设置 → Pages（或 服务 → Gitee Pages）
+3. 部署目录选 `dianyou-site`，分支 master，开启 HTTPS
+4. 得到形如 `https://one1eno.gitee.io/dianyou/` 的地址，记入 STATUS.md
+
+在这步完成前，官网分享链接仍走旧的 WorkBuddy 发布站（需要原账号）；
+但**源码里的官网已完全可用**，任何设备 clone 后都能本地预览或直接部署到任意静态托管。
 
 在选定之前：**不要重新建一个官网应用**（会让老分享链接失效），也不要反复重试发布。
 
