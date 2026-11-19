@@ -1,6 +1,6 @@
 [package]
 name = "dianyou-tauri"
-version = "1.20.0"
+version = "1.20.7"
 description = "点游 LittleGame - 一站式游戏前端（Tauri 版）"
 authors = ["点游"]
 edition = "2021"
@@ -38,3 +38,13 @@ raw-window-handle = "0.6"
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
+
+# 发布加固：去符号 + 全量 LTO + 单编译单元 + panic 直接 abort。
+# 目的：二进制里搜不到函数名/模块名，反编译难度提高；体积同时缩小。
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+panic = "abort"
+opt-level = "s"
+incremental = false

@@ -693,6 +693,18 @@ fn main_hwnd(app: &tauri::AppHandle) -> win32::Hwnd {
 fn game_launch(app: tauri::AppHandle, id: String) -> Value {
     set_last_game(&id);
     let dir = data_dir(&app);
+
+    // 授权二次校验：前端启动时已有一道 gate，这里在真正拉起游戏前再验一次。
+    // 两道校验分散在不同位置，单纯 patch 一处跳转不足以绕过。
+    let lic = license::mode(&dir);
+    if lic.get("mode").and_then(|v| v.as_str()) == Some("locked") {
+        return json!({
+            "ok": false,
+            "licenseBlocked": true,
+            "error": "试用期已结束，请在「设置 → 授权」输入激活码后继续"
+        });
+    }
+
     let lib = read_json(&dir.join("library.json"), json!({ "games": [] }));
     let games = lib.get("games").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     let game = match games.iter().find(|g| g.get("id").and_then(|x| x.as_str()) == Some(id.as_str())) {

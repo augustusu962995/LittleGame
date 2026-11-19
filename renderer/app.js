@@ -1537,6 +1537,14 @@ async function launchGame(id) {
     overlay.classList.add('hide');
     setTimeout(() => { overlay.hidden = true; state.busy = false; }, 450);
     toast(res.error || '启动失败', 'err');
+    // 后端授权二次校验拦下来的：重新拉一次授权状态，把门禁面板亮出来
+    if (res.licenseBlocked && api.license) {
+      try {
+        const st = await api.license.status();
+        licStatus = st;
+        if (st && st.mode !== 'licensed') showGate(st);
+      } catch { /* 拉不到状态就只保留提示 */ }
+    }
     return;
   }
 
