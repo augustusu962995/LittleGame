@@ -75,7 +75,7 @@ node build/build-tauri-frontend.js --no-obf  # 明文版（调试用）
 | 平台 | 账号 | 登录方式 | 换设备怎么办 |
 |---|---|---|---|
 | Gitee | one1eno | token（文件） | 见上表 |
-| 官网发布站 | WorkBuddy 账号 | WorkBuddy 应用权限 | ⚠️ 见下方「官网已知坑」 |
+| 官网发布站 | WorkBuddy 账号 ID `ffde56df-7562-4558-b7f9-ef1f25a6a66a` | WorkBuddy 应用权限 | ⚠️ 见下方「官网已知坑」 |
 | 快手创作者 | 点游 LittleGame | 浏览器扫码 | 新设备重新扫码，无捷径 |
 | 闲鱼 | leorange | 浏览器扫码 | 新设备重新扫码，无捷径 |
 | 淘宝/千牛 | why0taobao | 浏览器扫码 | 新设备重新扫码，无捷径 |
@@ -83,8 +83,17 @@ node build/build-tauri-frontend.js --no-obf  # 明文版（调试用）
 ### ⚠️ 官网已知坑（2026-11-19 卡了一整晚）
 
 `D:\点游官网` 这个目录发布时绑定的应用是 `wbapp_R3AemlaBv5irLq8OWkxDqW`，
+访问链接 `https://dianyou-game.app.workbuddy.host/?sharecode=P24MSQS5DL`，
 **属于另一个 WorkBuddy 账号**。当前账号发布返回 `SITES_ACCOUNT_MISMATCH`，
 发布服务明确：「重试也不会成功，请切换回当初发布它时使用的账号」。
+
+**发布账号已查明（2026-11-19）**：WorkBuddy 账号 ID = `ffde56df-7562-4558-b7f9-ef1f25a6a66a`。
+查法：`~/.workbuddy/workbuddy.db` 的 `sessions` 表中，发布会话
+`9f746e71-4636-42ea-9a90-549752ab0a69`（cwd = `D:\迅雷下载\2026-11-18-20-14-08`）
+的 `user_id` 即为该账号；`cloudstudio-deploy-history/` 里该工作区记录的 appId 正是上面的应用 ID。
+新设备当前账号是 `279b00b6-18ea-417e-b77b-5ba47de2f266`，两者不同故报账号不匹配。
+登录标识（邮箱/手机/微信）在 WorkBuddy 服务端，本地无映射；切账号后在
+「设置—数据管理—发布的应用」里能看到「点游官网」即说明切对了。
 
 换设备/换 AI 都绕不过去——这是账号归属问题，不是代码问题。
 

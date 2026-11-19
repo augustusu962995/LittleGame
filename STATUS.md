@@ -17,7 +17,17 @@
 | 官网 | 源文件已同步进仓库 `dianyou-site/`（v1.20.7，下载链接已改为 Gitee Release 直链，不依赖发布站账号） |
 | 官网落地页 | ✅ 已新建仓库根目录 `README.md`：介绍 + 截图 + Release 直链，Gitee 仓库首页直接可见，零账号依赖 |
 | 官网线上 | ⚠️ 旧 WorkBuddy 分享链接仍需原账号；**Gitee Pages 已停服，此路作废**（见下） |
+| 官网旧应用归属 | 应用 `wbapp_R3AemlaBv5irLq8OWkxDqW`，链接 `https://dianyou-game.app.workbuddy.host/?sharecode=P24MSQS5DL`。发布它的 WorkBuddy 账号 ID = `ffde56df-7562-4558-b7f9-ef1f25a6a66a`（见下） |
 | update.json | 按设计未改，老用户不会自动更新到 Rust 版（避免覆盖 data） |
+
+### 🔑 能控制旧官网的 WorkBuddy 账号（2026-11-19 从主库查明）
+- 发布官网的会话 `9f746e71-4636-42ea-9a90-549752ab0a69`（工作区 `D:\迅雷下载\2026-11-18-20-14-08`）
+  → `user_id = ffde56df-7562-4558-b7f9-ef1f25a6a66a`
+- 证据：`~/.workbuddy/workbuddy.db` 的 `sessions` 表，该会话 cwd 与发布工作区完全一致；
+  `cloudstudio-deploy-history/` 里该工作区的两条记录 appId 就是 `wbapp_R3AemlaBv5irLq8OWkxDqW`
+- 当前（新设备）账号 ID = `279b00b6-18ea-417e-b77b-5ba47de2f266`，与发布账号不同 → 这就是 `SITES_ACCOUNT_MISMATCH` 的根因
+- 要更新旧官网须切回 `ffde56df...` 那个账号登录（登录标识/邮箱存在 WorkBuddy 服务端，本地无映射，只能在「设置—数据管理—发布的应用」里确认）
+- 已决定不以旧官网为唯一入口，改用仓库 README 落地页
 
 ### ⚠️ Gitee Pages 已下线（2026-11-19 核实，原方案作废）
 - 官方公告 gitee.io：「Gitee Pages 服务已下线，恢复时间暂无计划」
