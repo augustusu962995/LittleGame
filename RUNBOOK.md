@@ -88,30 +88,32 @@ node build/build-tauri-frontend.js --no-obf  # 明文版（调试用）
 
 换设备/换 AI 都绕不过去——这是账号归属问题，不是代码问题。
 
-**两条路，必须二选一（需要用户拍板）：**
-- **A. 保持现状**：记住「官网必须用当初那个 WorkBuddy 账号登录才能发」，把该账号写进密码管理器。缺点：永远绑一个账号。
-- **B. 彻底脱钩（推荐）**：官网改到不依赖 WorkBuddy 账号的托管，例如 Gitee Pages（复用已有的 `one1eno` token）或自有域名。这样换设备只要 Gitee 凭据就能发，跟源码同一套。
+**不要重新建一个官网应用**（会让老分享链接失效），也不要反复重试发布。
 
-### 官网脱钩方案（2026-11-19 采用）
+### ❌ Gitee Pages 已停服——此路作废，不要再试（2026-11-19 核实）
 
-**核心改动：官网下载链接改为 Gitee Release 直链，不再依赖任何 WorkBuddy 发布账号。**
+原计划「Gitee Pages 脱钩」已确认不可行，别再花时间找入口：
 
-- 官网源文件同步进仓库 `dianyou-site/`，随源码一起走；每次改官网先改这里，再同步到 `D:\点游官网\`
-- 下载按钮指向 `https://gitee.com/one1eno/dianyou/releases/download/v1.20.7/dianyou-1.20.7-win64.zip`
+- 官方公告 gitee.io：「Gitee Pages 服务已下线，恢复时间暂无计划」
+- Gitee 官方 issue #ID1EVM（2025-10-11）：「Gitee Pages 功能已经下架」
+- 实测：`/pages`、`/settings/pages`、`/gitee_pages` 全 404；Pages API 405；
+  账号「帐号管理」页（`/profile/account_information`）无实名认证项；
+  仓库「服务」下拉 14 项无 Gitee Pages —— 不是没实名，是服务没了
+
+### ✅ 官网落地页方案（2026-11-19 采用）
+
+**用仓库根目录 `README.md` 当落地页**，Gitee 仓库首页直接可见，零账号依赖、零托管成本。
+
+- 下载按钮指向 Gitee Release 直链：`https://gitee.com/one1eno/dianyou/releases/download/v1.20.7/dianyou-1.20.7-win64.zip`
   —— 只要 Gitee 仓库在、Release 在，用户就能下载，跟 WorkBuddy 账号无关
-- 发版后固定动作：把新 zip 上传 Gitee Release（旧流程已有），再把 `dianyou-site/index.html` 的版本号和直链改掉、commit/push
+- 截图用仓库内相对路径 `dianyou-site/assets/*.jpg`，Gitee 会直接渲染
+- 完整版官网源文件仍在 `dianyou-site/`，随源码走；改官网先改这里，再同步到 `D:\点游官网\`
+- **发版后固定动作**：上传新 zip 到 Gitee Release → 改 `dianyou-site/index.html` 的版本号和直链
+  → 同步改 `README.md` 的下载表格版本号和直链 → commit/push
 
-**还剩一步需要人工做（一次性）**：开通 Gitee Pages，把 `dianyou-site/` 作为站点目录发布，
-以后 push 即更新。Gitee Pages 的 API 被限制（405），需要在网页端登录操作：
-1. 浏览器登录 Gitee（one1eno）
-2. 打开 https://gitee.com/one1eno/dianyou → 设置 → Pages（或 服务 → Gitee Pages）
-3. 部署目录选 `dianyou-site`，分支 master，开启 HTTPS
-4. 得到形如 `https://one1eno.gitee.io/dianyou/` 的地址，记入 STATUS.md
+⚠️ 前提：仓库必须保持**公开**。转私有会让 README 落地页和 Release 直链对外不可见。
 
-在这步完成前，官网分享链接仍走旧的 WorkBuddy 发布站（需要原账号）；
-但**源码里的官网已完全可用**，任何设备 clone 后都能本地预览或直接部署到任意静态托管。
-
-在选定之前：**不要重新建一个官网应用**（会让老分享链接失效），也不要反复重试发布。
+旧 WorkBuddy 分享链接仍需原账号才能发布，但已不是唯一入口——把 README 链接发给用户即可。
 
 ---
 
