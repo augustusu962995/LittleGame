@@ -242,6 +242,9 @@ fn fetch_batch(app: tauri::AppHandle, only: Option<Vec<String>>) {
         let targets: Vec<Value> = all.into_iter()
             .filter(|g| g.get("cover").map(|c| c.is_null()).unwrap_or(true))
             .filter(|g| !g.get("hidden").and_then(|v| v.as_bool()).unwrap_or(false))
+            // 官方目录条目只是展示用、cover 为空是数据本身缺失，联网也补不到，
+            // 跳过它们避免 150 个条目各等 15 秒超时（与 Electron fetchMissingCovers 一致）
+            .filter(|g| g.get("sourceKey").and_then(|v| v.as_str()) != Some("catalog"))
             .filter(|g| match &only {
                 Some(ids) => g.get("id").and_then(|x| x.as_str()).map(|i| ids.iter().any(|x| x == i)).unwrap_or(false),
                 None => true,
@@ -256,7 +259,7 @@ fn fetch_batch(app: tauri::AppHandle, only: Option<Vec<String>>) {
             if let Some(appid) = g.get("appid").and_then(|x| x.as_u64()).map(|x| x as u32)
                 .or_else(|| lookup_appid(&app, title))
             {
-                if let Some(bytes) = http_get(&steam_cover_url(appid), 15) {
+                if let Some(bytes) = http_get(&steam_cover_url(appid), 8) {
                     if let Some(url) = save_cover(&app, &id, &bytes) {
                         added += 1;
                         let _ = app.emit("game-cover", json!({ "id": id, "coverUrl": url }));

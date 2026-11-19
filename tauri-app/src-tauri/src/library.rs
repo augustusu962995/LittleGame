@@ -353,6 +353,78 @@ pub fn app_open_path(app: &tauri::AppHandle, which: &str) -> Value {
     json!({ "ok": true })
 }
 
+/// 扫描/目录同步后，为 cover 为空的游戏从磁盘认领已经存在的封面。
+///
+/// 背景（2026-11-19 的真实 bug）：用户把带封面的 GAME 包覆盖进去再「重新扫描」，
+/// 新扫描出的条目 cover 为空；库里只从旧记录继承 cover，不会去磁盘认领。
+/// 于是 covers/ 目录里明明躺着几百张封面，界面上却大部分没有图。
+/// 这里纯本地扫描 covers/{平台}/{id|appid}.{jpg,png}，零网络、毫秒级。
+///
+/// 返回认领到的数量；调用方负责保存 library.json。
+pub fn adopt_local_covers(dir: &Path, lib: &mut Value) -> usize {
+    let root = dir.join("covers");
+    if !root.is_dir() { return 0; }
+
+    // 一次遍历建索引： (平台大写, 文件名去扩展) -> 相对路径
+    // 同名时优先 .jpg（与 Electron/抓取端写入顺序一致）
+    let mut index: std::collections::HashMap<(String, String), String> = std::collections::HashMap::new();
+    if let Ok(plat_dirs) = fs::read_dir(&root) {
+        for pd in plat_dirs.flatten() {
+            if !pd.path().is_dir() { continue; }
+            let platform = pd.file_name().to_string_lossy().to_uppercase();
+            if let Ok(entries) = fs::read_dir(pd.path()) {
+                for e in entries.flatten() {
+                    let p = e.path();
+                    if !p.is_file() { continue; }
+                    let ext = p.extension().and_then(|x| x.to_str()).unwrap_or("").to_lowercase();
+                    if ext != "jpg" && ext != "jpeg" && ext != "png" && ext != "webp" { continue; }
+                    let stem = p.file_stem().and_then(|x| x.to_str()).unwrap_or("").to_string();
+                    if stem.is_empty() { continue; }
+                    let name = p.file_name().and_then(|x| x.to_str()).unwrap_or("");
+                    if name.is_empty() { continue; }
+                    let rel = format!("{}/{}", platform, name);
+                    let key = (platform.clone(), stem);
+                    // jpg 优先：只有当前是 png 或尚未登记时才覆盖
+                    match index.get(&key) {
+                        None => { index.insert(key, rel); }
+                        Some(old) if !old.to_lowercase().ends_with(".jpg") && ext == "jpg" => {
+                            index.insert(key, rel);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    if index.is_empty() { return 0; }
+
+    let mut adopted = 0usize;
+    if let Some(arr) = lib.get_mut("games").and_then(|v| v.as_array_mut()) {
+        for g in arr.iter_mut() {
+            let has = g.get("cover").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false)
+                || g.get("localCover").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false);
+            if has { continue; }
+            let platform = g.get("platform").and_then(|v| v.as_str()).unwrap_or("").to_uppercase();
+            if platform.is_empty() { continue; }
+            let id = g.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let appid = g.get("appid").and_then(|v| v.as_str()).unwrap_or("");
+            // ROM 的封面按 id(hash) 命名；catalog 的 STEAM 封面按 appid 命名
+            let mut found = None;
+            for key in [id, appid].iter().filter(|s| !s.is_empty()) {
+                if let Some(rel) = index.get(&(platform.clone(), (*key).to_string())) {
+                    found = Some(rel.clone());
+                    break;
+                }
+            }
+            if let Some(rel) = found {
+                if let Some(o) = g.as_object_mut() { o.insert("cover".into(), json!(rel)); }
+                adopted += 1;
+            }
+        }
+    }
+    adopted
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -416,6 +488,51 @@ mod tests {
         seed(&d);
         let (_, renamed, _) = update_core(&d, "a1", &json!({"title": "塞尔达"}));
         assert!(!renamed);
+    }
+
+    /// 扫描后磁盘已有封面（按 id 命名）必须被认领——这是"覆盖 GAME 包后封面全丢"的根因
+    #[test]
+    fn adopt_covers_by_game_id() {
+        let d = tmpdir("adopt-id");
+        let fc = d.join("covers").join("FC");
+        fs::create_dir_all(&fc).unwrap();
+        fs::write(fc.join("abc123456789ab.jpg"), b"fake jpeg bytes for test").unwrap();
+        let mut lib = json!({"games": [
+            {"id": "abc123456789ab", "platform": "FC", "title": "三目童子", "cover": null},
+            {"id": "zzz", "platform": "FC", "title": "无封面", "cover": null}
+        ]});
+        let n = adopt_local_covers(&d, &mut lib);
+        assert_eq!(n, 1, "只应认领 1 个");
+        assert_eq!(lib["games"][0]["cover"], "FC/abc123456789ab.jpg");
+        assert!(lib["games"][1]["cover"].is_null());
+    }
+
+    /// catalog 的 STEAM 封面按 appid 命名，不是按游戏 id
+    #[test]
+    fn adopt_covers_by_appid() {
+        let d = tmpdir("adopt-appid");
+        let sd = d.join("covers").join("STEAM");
+        fs::create_dir_all(&sd).unwrap();
+        fs::write(sd.join("730.jpg"), b"fake jpeg bytes for test").unwrap();
+        let mut lib = json!({"games": [
+            {"id": "catalog_hash_xyz", "appid": "730", "platform": "STEAM", "cover": null}
+        ]});
+        assert_eq!(adopt_local_covers(&d, &mut lib), 1);
+        assert_eq!(lib["games"][0]["cover"], "STEAM/730.jpg");
+    }
+
+    /// 已有 cover 的游戏不能被磁盘上同名文件覆盖
+    #[test]
+    fn adopt_does_not_overwrite_existing_cover() {
+        let d = tmpdir("adopt-keep");
+        let fc = d.join("covers").join("FC");
+        fs::create_dir_all(&fc).unwrap();
+        fs::write(fc.join("abc.jpg"), b"fake jpeg bytes for test").unwrap();
+        let mut lib = json!({"games": [
+            {"id": "abc", "platform": "FC", "cover": "FC/custom.png"}
+        ]});
+        assert_eq!(adopt_local_covers(&d, &mut lib), 0);
+        assert_eq!(lib["games"][0]["cover"], "FC/custom.png");
     }
 
     #[test]

@@ -79,6 +79,18 @@ pub fn status(dir: &Path, enabled: bool) -> Value {
 }
 
 /// 目录 → 统一库条目（对齐 main/catalog.js::toGames）
+/// catalog.json 里 cover 为空时，按命名规则回退查磁盘已有封面。
+/// STEAM 用 appid，SWITCH 用 md5(title)[:14]——与 repair_covers/coverRel 一致。
+fn disk_cover(dir: &Path, kind: &str, key: &str) -> Option<String> {
+    if key.is_empty() { return None; }
+    let p = dir.join("covers").join(kind).join(format!("{}.jpg", key));
+    if p.is_file() {
+        Some(format!("{}/{}.jpg", kind, key))
+    } else {
+        None
+    }
+}
+
 pub fn to_games(dir: &Path) -> Vec<Value> {
     let d = load(dir);
     let now = std::time::SystemTime::now()
@@ -98,6 +110,7 @@ pub fn to_games(dir: &Path) -> Vec<Value> {
             if g.is_empty() { "商店".to_string() } else { g }
         };
         let cover = s_of(it, "cover");
+        let cover = if cover.is_empty() { disk_cover(dir, "STEAM", &appid).unwrap_or_default() } else { cover };
         out.push(json!({
             "id": game_id("STEAM", &appid),
             "title": title, "sortTitle": title, "platform": "STEAM",
@@ -122,6 +135,7 @@ pub fn to_games(dir: &Path) -> Vec<Value> {
             continue;
         }
         let cover = s_of(it, "cover");
+        let cover = if cover.is_empty() { disk_cover(dir, "SWITCH", &md5_14(&title)).unwrap_or_default() } else { cover };
         out.push(json!({
             "id": game_id("SWITCH", &title),
             "title": title, "sortTitle": title, "platform": "SWITCH",
@@ -439,5 +453,21 @@ mod tests {
         let dota = v["steam"].as_array().unwrap().iter()
             .find(|g| g["appid"] == "570").unwrap();
         assert_eq!(dota["cover"].as_str(), Some("STEAM/570.jpg"));
+    }
+
+    /// 目录投影时 cover 为空，也要按 appid 从磁盘认领（否则全新安装/重扫后没封面）
+    #[test]
+    fn to_games_fills_cover_from_disk() {
+        let d = tmpdir("to-games-disk");
+        seed_catalog(&d);
+        let cd = d.join("covers").join("STEAM");
+        fs::create_dir_all(&cd).unwrap();
+        fs::write(cd.join("570.jpg"), b"\xff\xd8\xff").unwrap();
+        let games = to_games(&d);
+        let dota = games.iter().find(|g| g["appid"] == "570").unwrap();
+        assert_eq!(dota["cover"].as_str(), Some("STEAM/570.jpg"));
+        // catalog 里本来就带 cover 的，保持原值不被磁盘覆盖
+        let cs = games.iter().find(|g| g["appid"] == "730").unwrap();
+        assert_eq!(cs["cover"].as_str(), Some("STEAM/730.jpg"));
     }
 }
