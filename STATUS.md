@@ -22,6 +22,18 @@
 | 官网旧应用归属 | 应用 `wbapp_R3AemlaBv5irLq8OWkxDqW`，链接 `https://dianyou-game.app.workbuddy.host/?sharecode=P24MSQS5DL`。发布它的 WorkBuddy 账号 ID = `ffde56df-7562-4558-b7f9-ef1f25a6a66a`（见下） |
 | update.json | 按设计未改，老用户不会自动更新到 Rust 版（避免覆盖 data） |
 
+### 🔧 2026-11-19 深夜：封面不更新修复（待发版 v1.20.8）
+- 用户现象：下载 GAME 包覆盖后重新扫描，大部分游戏无封面（全是程序化占位图）
+- 根因三条：
+  1. 扫描/投影时 `cover` 只从旧库记录继承，**不去磁盘认领已存在的封面**（covers/ 里其实有 448 张 STEAM + 各平台共 793 张）
+  2. catalog 投影里 SWITCH 封面文件名是 `md5(title)[:14]`，游戏 id 是 `md5("CATALOG|SWITCH|title")`，两者不同导致对不上
+  3. Tauri 批量补封面 `fetch_batch` 只走 Steam 路线，ROM 名字查不到 appid 就放弃（Electron 版有 libretro 图库/BGM 兜底，Tauri 没移植）
+- 已修（1）（2）：新增 `library::adopt_local_covers`，扫描后 + 启动时 + 点"补封面"时自动认领磁盘封面；`to_games` 按 appid / md5(title) 回退查磁盘。42 项单测全过，端到端验证认领 39 张
+- **未修（3）**：联网补封面仍只走 Steam，ROM 封面需后续移植 Electron 多源抓取；当前网络 Steam CDN/storesearch 可直连
+- 官网截图已换 Rust 版实拍：`dianyou-site/assets/home-rust.jpg` + `hall-wall-rust.jpg`（Gitee README 与团队空间页面同步更新）
+- 打包产物：`D:\dianyou-1.20.8-win64.zip`（86.8MB，**尚未发布到 Gitee Release**，等用户确认）
+- 顺手修复：4 个 `build_*.bat` 里 cd 写死旧工作区路径，改成 `%~dp0src-tauri`（之前编译/测试其实跑的是旧目录代码）
+
 ### 🔑 能控制旧官网的 WorkBuddy 账号（2026-11-19 从主库查明）
 - 发布官网的会话 `9f746e71-4636-42ea-9a90-549752ab0a69`（工作区 `D:\迅雷下载\2026-11-18-20-14-08`）
   → `user_id = ffde56df-7562-4558-b7f9-ef1f25a6a66a`
