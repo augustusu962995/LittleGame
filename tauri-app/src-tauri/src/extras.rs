@@ -259,9 +259,27 @@ pub fn covers_fetch_appid(app: &tauri::AppHandle, id: &str, appid: &str) -> Valu
     }
 }
 
+/// 批量补封面防重入：启动增强链与手动点击可能同时触发
+static COVER_TASK_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// 作用域退出时自动清除"正在补封面"标志（线程 panic 也能清）
+struct CoverTaskGuard;
+impl Drop for CoverTaskGuard {
+    fn drop(&mut self) { COVER_TASK_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst); }
+}
+const COVER_TASK_GUARD: CoverTaskGuard = CoverTaskGuard;
+
 /// 批量补封面：后台线程跑，进度用事件推给界面
 fn fetch_batch(app: tauri::AppHandle, only: Option<Vec<String>>) {
+    use std::sync::atomic::Ordering;
+    if COVER_TASK_RUNNING.swap(true, Ordering::SeqCst) {
+        let _ = app.emit("covers-progress", json!({
+            "running": false, "added": 0, "total": 0, "skipped": "正在补封面中"
+        }));
+        return;
+    }
     std::thread::spawn(move || {
+        let _guard = COVER_TASK_GUARD;
         let dir = data_dir(&app);
         let lib = read_json(&dir.join("library.json"), json!({ "games": [] }));
         let all = lib.get("games").and_then(|v| v.as_array()).cloned().unwrap_or_default();

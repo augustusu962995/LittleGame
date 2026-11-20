@@ -202,11 +202,31 @@ pub fn download(app: AppHandle, parts: Vec<Value>, name: &str) -> Value {
         emit_progress(&app, "done", ((i + 1) as f64 / total as f64) * 100.0,
             &format!("第 {}/{} 个分卷下载完成", i + 1, total));
     }
+    // 多分卷自动合并成单个 zip（对齐 Electron），合并后删除分卷
+    let mut merged: Option<String> = None;
+    if files.len() > 1 {
+        let final_path = dir.join(&safe_name);
+        if let Ok(mut w) = std::fs::File::create(&final_path) {
+            use std::io::Write;
+            let mut ok = true;
+            for f in &files {
+                if let Ok(bytes) = std::fs::read(f) {
+                    if w.write_all(&bytes).is_err() { ok = false; break; }
+                } else { ok = false; break; }
+            }
+            if ok {
+                merged = Some(final_path.to_string_lossy().to_string());
+                for f in &files { let _ = std::fs::remove_file(f); }
+            }
+        }
+    }
+    let target = merged.clone().unwrap_or_else(|| files.first().cloned().unwrap_or_default());
     json!({
         "ok": true,
-        "message": format!("更新包已下载到：{}（请手动解压覆盖安装目录）", dir.to_string_lossy()),
+        "message": format!("更新包已下载到：{}（请手动解压覆盖安装目录）", target),
         "dir": dir.to_string_lossy().to_string(),
-        "files": files
+        "files": files,
+        "merged": merged
     })
 }
 

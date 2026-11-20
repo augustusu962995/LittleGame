@@ -157,6 +157,9 @@ pub fn sources_status(app: &tauri::AppHandle, force: bool) -> Value {
 
     let settings = read_json(&dir.join("settings.json"), json!({}));
     let sources_cfg = settings.get("sources").and_then(|v| v.as_object()).cloned().unwrap_or_default();
+    // 本机 Steam 扫描（零网络）
+    let (steam_root, steam_games) = scan_steam_local_full();
+    let steam_installed = steam_games.iter().filter(|g| g.get("installed").and_then(|v| v.as_bool()).unwrap_or(false)).count();
     let mut list = serde_json::Map::new();
     for def in source_defs() {
         let key = def.get("key").and_then(|v| v.as_str()).unwrap_or("");
@@ -165,10 +168,33 @@ pub fn sources_status(app: &tauri::AppHandle, force: bool) -> Value {
         let mut card = def.clone();
         if let Some(o) = card.as_object_mut() {
             o.insert("enabled".into(), json!(enabled));
-            o.insert("total".into(), json!(0));
-            o.insert("installed".into(), json!(0));
-            o.insert("games".into(), json!([]));
-            o.insert("note".into(), json!("点击「同步平台游戏」扫描本机安装"));
+            if key == "steam" {
+                o.insert("total".into(), json!(steam_games.len()));
+                o.insert("installed".into(), json!(steam_installed));
+                o.insert("games".into(), json!(steam_games));
+                o.insert("root".into(), json!(steam_root));
+                o.insert("note".into(), json!(if steam_games.is_empty() {
+                    "未找到本机 Steam；配置 API Key 可纳入云端库".to_string()
+                } else {
+                    format!("本机已安装 {} 款 · 点「同步」并入游戏库", steam_installed)
+                }));
+            } else if matches!(key, "gog" | "ea" | "battlenet" | "ubisoft") {
+                let found = scan_store_dirs(key);
+                let n = found.len();
+                o.insert("total".into(), json!(n));
+                o.insert("installed".into(), json!(n));
+                o.insert("games".into(), json!(found));
+                o.insert("note".into(), json!(if n > 0 {
+                    format!("本机探测到 {} 款 · 点「同步」并入游戏库", n)
+                } else {
+                    "未找到本机安装目录（也可用自定义清单导入）".to_string()
+                }));
+            } else {
+                o.insert("total".into(), json!(0));
+                o.insert("installed".into(), json!(0));
+                o.insert("games".into(), json!([]));
+                o.insert("note".into(), json!("未安装部分请用自定义清单导入"));
+            }
         }
         list.insert(key.to_string(), card);
     }
@@ -348,6 +374,153 @@ pub async fn sources_import_list(app: &tauri::AppHandle) -> Value {
 }
 
 /// sources:sync —— Steam 官方 Web API 拉取「已拥有」列表，写缓存并并入库
+/// 扫描本机 Steam 已安装游戏：libraryfolders.vdf + appmanifest_*.acf（只读，对齐 Electron main/steam.js）
+pub fn scan_steam_local_full() -> (String, Vec<Value>) {
+    let roots = [
+        r"C:\Program Files (x86)\Steam", r"C:\Program Files\Steam",
+        r"D:\Steam", r"D:\steam", r"E:\Steam", r"E:\steam", r"F:\Steam", r"F:\steam",
+    ];
+    let steam_roots: Vec<&str> = roots.iter().copied()
+        .filter(|p| Path::new(p).join("steam.exe").is_file()).collect();
+    if steam_roots.is_empty() { return (String::new(), Vec::new()); }
+
+    let read_vdf = |text: &str, key: &str| -> String {
+        let pat = format!("\"{}\"", key);
+        if let Some(pos) = text.find(&pat) {
+            let rest = &text[pos + pat.len()..];
+            if let Some(a) = rest.find('"') {
+                let rest = &rest[a + 1..];
+                if let Some(b) = rest.find('"') { return rest[..b].to_string(); }
+            }
+        }
+        String::new()
+    };
+    let skip = ["228980", "1070560", "1391110", "1628350", "1493710", "2348590"];
+    let mut libs: Vec<String> = steam_roots.iter().map(|r| r.to_string()).collect();
+    // libraryfolders.vdf 里的额外库路径
+    for r in &steam_roots {
+        let vdf = Path::new(r).join("steamapps").join("libraryfolders.vdf");
+        if let Ok(text) = fs::read_to_string(&vdf) {
+            let mut cursor = text.as_str();
+            while let Some(pos) = cursor.find("\"path\"") {
+                cursor = &cursor[pos + 6..];
+                if let Some(a) = cursor.find('"') {
+                    let inner = &cursor[a + 1..];
+                    if let Some(b) = inner.find('"') {
+                        let p = inner[..b].replace("\\\\", "\\");
+                        if !p.is_empty() && !libs.contains(&p) { libs.push(p); }
+                        cursor = &inner[b + 1..];
+                    } else { break; }
+                } else { break; }
+            }
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut games = Vec::new();
+    for lib in &libs {
+        let dir = Path::new(lib).join("steamapps");
+        let Ok(entries) = fs::read_dir(&dir) else { continue; };
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            if !name.to_lowercase().starts_with("appmanifest_") || !name.to_lowercase().ends_with(".acf") { continue; }
+            let Ok(text) = fs::read_to_string(e.path()) else { continue; };
+            let appid = read_vdf(&text, "appid");
+            let title = read_vdf(&text, "name");
+            let installdir = read_vdf(&text, "installdir");
+            let size = read_vdf(&text, "SizeOnDisk").parse::<u64>().unwrap_or(0);
+            if appid.is_empty() || title.is_empty() || skip.contains(&appid.as_str()) { continue; }
+            if title.to_lowercase().contains("redistributable") { continue; }
+            if !seen.insert(appid.clone()) { continue; }
+            let installed = !installdir.is_empty() && dir.join("common").join(&installdir).exists();
+            games.push(json!({
+                "appid": appid, "name": title, "installdir": installdir,
+                "library": lib, "size": size, "installed": installed
+            }));
+        }
+    }
+    games.sort_by(|a, b| a.get("name").and_then(|v| v.as_str()).unwrap_or("")
+        .cmp(b.get("name").and_then(|v| v.as_str()).unwrap_or("")));
+    (steam_roots[0].to_string(), games)
+}
+
+/// 把本机 Steam 已安装游戏转成 library 条目
+fn steam_local_games() -> Vec<Value> {
+    let (root, games) = scan_steam_local_full();
+    games.into_iter().map(|g| {
+        let appid = g.get("appid").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let title = g.get("name").and_then(|v| v.as_str()).unwrap_or("");
+        let url = format!("steam://rungameid/{}", appid);
+        let installed = g.get("installed").and_then(|v| v.as_bool()).unwrap_or(false);
+        let size = g.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
+        let mut item = external_game(&format!("STEAM|{}", appid), title, &url, "STEAM", "Steam",
+            json!({ "external": "src:steam", "sourceKey": "steam", "nativeId": appid, "appid": appid, "installed": installed }));
+        if let Some(o) = item.as_object_mut() {
+            o.insert("launch".into(), json!({ "kind": "url", "url": url }));
+            o.insert("size".into(), json!(size));
+            o.insert("extra".into(), json!({
+                "library": g.get("library").cloned().unwrap_or(json!(root.clone())),
+                "installdir": g.get("installdir").cloned().unwrap_or(json!(""))
+            }));
+        }
+        item
+    }).collect()
+}
+
+/// 商店安装目录探测（GOG / EA / 战网 / 育碧），对齐 Electron sources/stores.js
+fn scan_store_dirs(key: &str) -> Vec<Value> {
+    let (dirs, skip): (&[&str], &[&str]) = match key {
+        "gog" => (
+            &[r"C:\Program Files (x86)\GOG Galaxy\Games", r"C:\Program Files\GOG Games",
+              r"D:\GOG Games", r"D:\Games\GOG"],
+            &["gog galaxy", "games", "common", "support", "dosbox", "cloud saves"],
+        ),
+        "ea" => (
+            &[r"C:\Program Files\EA Games", r"C:\Program Files (x86)\Origin Games",
+              r"D:\Origin Games", r"D:\EA Games"],
+            &["origin games", "ea games", "ea desktop", "electronic arts", "__installer", "support"],
+        ),
+        "battlenet" => (
+            &[r"C:\Program Files (x86)\World of Warcraft", r"C:\Program Files (x86)\Diablo III",
+              r"C:\Program Files (x86)\Diablo IV", r"C:\Program Files (x86)\StarCraft II",
+              r"C:\Program Files (x86)\Overwatch", r"C:\Program Files (x86)\Hearthstone",
+              r"C:\Program Files (x86)\Heroes of the Storm", r"C:\Program Files (x86)\Call of Duty"],
+            &["battle.net", "blizzard entertainment", "cache", "logs"],
+        ),
+        "ubisoft" => (
+            &[r"C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher\games",
+              r"C:\Program Files\Ubisoft\Ubisoft Game Launcher\games",
+              r"D:\Ubisoft Game Launcher\games"],
+            &["games", "ubisoft game launcher", "uplay", "cache", "savegames"],
+        ),
+        _ => return Vec::new(),
+    };
+    let platform = match key {
+        "gog" => "GOG", "ea" => "EA", "battlenet" => "BATTLENET", "ubisoft" => "UBISOFT", _ => "windows"
+    };
+    let mut out = Vec::new();
+    let mut seen = HashSet::new();
+    for root in dirs {
+        let Ok(entries) = fs::read_dir(root) else { continue; };
+        for e in entries.flatten() {
+            if !e.path().is_dir() { continue; }
+            let name = e.file_name().to_string_lossy().to_string();
+            let low = name.to_lowercase();
+            if skip.contains(&low.as_str()) { continue; }
+            let Some(exe) = crate::scanner::detect_main_exe(&e.path()) else { continue; };
+            if fs::metadata(&exe).map(|m| m.len()).unwrap_or(0) < 2 * 1024 * 1024 { continue; }
+            if !seen.insert(low.clone()) { continue; }
+            let launch = json!({ "kind": "spawn", "cmd": exe, "args": [], "cwd": Path::new(&exe).parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default() });
+            let mut item = external_game(&format!("{}|{}", key.to_uppercase(), name), &name, &exe, platform, &format!("{} 安装目录", key),
+                json!({ "external": format!("src:{}", key), "sourceKey": key, "installed": true }));
+            if let Some(o) = item.as_object_mut() {
+                o.insert("launch".into(), launch);
+            }
+            out.push(item);
+        }
+    }
+    out
+}
+
 pub fn sources_sync(app: &tauri::AppHandle) -> Value {
     let dir = data_dir(app);
     let spath = dir.join("settings.json");
@@ -356,7 +529,25 @@ pub fn sources_sync(app: &tauri::AppHandle) -> Value {
     let api_key = steam_cfg.get("apiKey").and_then(|v| v.as_str()).unwrap_or("").trim();
     let steam_id = steam_cfg.get("steamId").and_then(|v| v.as_str()).unwrap_or("").trim();
     if api_key.is_empty() || steam_id.is_empty() {
-        return json!({ "ok": false, "error": "未配置 Steam API Key / SteamID" });
+        // 没配 Key 也要扫本机已安装游戏（对齐 Electron：本地扫描零网络、零配置）
+        let mut local = steam_local_games();
+        let n = local.len();
+        let mut other = 0usize;
+        for k in ["gog", "ea", "battlenet", "ubisoft"] {
+            let found = scan_store_dirs(k);
+            other += found.len();
+            local.extend(found);
+        }
+        if local.is_empty() {
+            return json!({ "ok": false, "error": "未找到本机已安装游戏；配置 API Key / SteamID 或用自定义清单导入" });
+        }
+        let r = crate::extras::append_games(app, local, "importSteam", "lastAdd", None);
+        let _ = app.emit("sources-updated", json!({
+            "list": { "steam": { "key": "steam", "total": n,
+                "note": format!("本机已安装 Steam {} 款 · 其他商店 {} 款", n, other) } }
+        }));
+        return json!({ "ok": true, "total": r.get("total").cloned().unwrap_or(json!(n)),
+            "changed": r.get("added").cloned().unwrap_or(json!(0)), "localCount": n, "otherCount": other });
     }
     let url = format!(
         "https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?key={}&steamid={}&format=json&include_appinfo=1&include_played_free_games=1",
@@ -406,10 +597,22 @@ pub fn sources_sync(app: &tauri::AppHandle) -> Value {
         }
         fresh.push(item);
     }
+    // 本机已安装游戏并进来（append_games 按 id 去重，本机版本覆盖云端"未安装"）
+    let local = steam_local_games();
+    let local_count = local.len();
+    fresh.extend(local);
+    // 其他商店本机安装目录
+    let mut other_count = 0usize;
+    for k in ["gog", "ea", "battlenet", "ubisoft"] {
+        let found = scan_store_dirs(k);
+        other_count += found.len();
+        fresh.extend(found);
+    }
     let r = crate::extras::append_games(app, fresh, "importSteam", "lastAdd", None);
     // 发 sources-updated 事件
     let _ = app.emit("sources-updated", json!({
-        "list": { "steam": { "key": "steam", "total": games.len(), "note": format!("官方库 {} 款（含未安装）", games.len()) } }
+        "list": { "steam": { "key": "steam", "total": games.len(),
+            "note": format!("官方库 {} 款 · 本机已安装 {} 款 · 其他商店 {} 款", games.len(), local_count, other_count) } }
     }));
     json!({
         "ok": true,
