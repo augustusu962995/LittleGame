@@ -24,6 +24,17 @@ def main():
     os.makedirs(DST, exist_ok=True)
     shutil.copytree(os.path.join(SRC, 'data'), os.path.join(DST, 'data'))
     exe = os.path.join(DST, '点游.exe'); shutil.copy(EXE, exe)
+
+    # 清除 aliens 的旧封面/失败缓存，确保这次真的重新去联网抓
+    libp = os.path.join(DST, 'data', 'library.json')
+    lib = json.load(open(libp, encoding='utf-8'))
+    for g in lib.get('games', []):
+        if g.get('id') == '17bb1bee2648c7':
+            g['cover'] = None
+    json.dump(lib, open(libp, 'w', encoding='utf-8'), ensure_ascii=False)
+    old = os.path.join(DST, 'data', 'covers', 'custom', '17bb1bee2648c7.jpg')
+    if os.path.exists(old): os.remove(old)
+
     b, c = cov_count(DST)
     print(f'启动前：{b} 游戏，{c} 封面', flush=True)
 
@@ -59,7 +70,12 @@ def main():
             one = ws.call('Runtime.evaluate', {
                 'expression': "(async()=>{try{return await window.__TAURI__.core.invoke('covers_fetch_one',{id:'17bb1bee2648c7'})}catch(e){return {err:String(e)}}})()",
                 'awaitPromise': True, 'returnByValue': True}, 180)
-            print('单游戏抓取:', json.dumps(one.get('result', {}).get('result', {}).get('value'), ensure_ascii=False), flush=True)
+            val = one.get('result', {}).get('result', {}).get('value')
+            if isinstance(val, dict):
+                brief = {k: (f'<{len(str(v))} chars>' if k in ('coverUrl', 'data') else v) for k, v in val.items()}
+            else:
+                brief = val
+            print('单游戏抓取:', json.dumps(brief, ensure_ascii=False), flush=True)
 
             r = ws.call('Runtime.evaluate', {
                 'expression': "(async()=>{try{return await window.__TAURI__.core.invoke('covers_fetch')}catch(e){return {err:String(e)}}})()",

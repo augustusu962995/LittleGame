@@ -8,17 +8,23 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const LIBRETRO: &str = "https://thumbnails.libretro.com";
-const CDN: &str = "https://gcore.jsdelivr.net/gh/libretro-thumbnails";
+const CDN: &str = "https://cdn.jsdelivr.net/gh/libretro-thumbnails";
+/// 封面下载走 GitHub 加速代理：raw.githubusercontent.com 直连被墙（HTTP 000），
+/// jsDelivr 因 libretro-thumbnails 仓库过大返回 403，官方 thumbnails.libretro.com 已停用（404）。
+/// 实测 gh-proxy.com 可直连并返回真实图片。
+const GH_PROXY: &str = "https://gh-proxy.com/https://raw.githubusercontent.com/libretro-thumbnails";
 
 fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
 }
 
 /// HTTP GET（返回 bytes），带超时。复用极简实现，避免依赖额外 crate。
+/// 注意：必须 no_proxy —— 图库/CDN 域名常不在系统代理白名单里，走代理会静默失败。
 fn http_get(url: &str, timeout_secs: u64) -> Option<Vec<u8>> {
     let client = reqwest::blocking::Client::builder()
         .timeout(std::time::Duration::from_secs(timeout_secs))
         .redirect(reqwest::redirect::Policy::limited(5))
+        .no_proxy()
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) LittleGame/1.20")
         .build().ok()?;
     let resp = client.get(url).send().ok()?;
@@ -31,7 +37,9 @@ fn http_get(url: &str, timeout_secs: u64) -> Option<Vec<u8>> {
 pub fn normalize(name: &str) -> String {
     let exts = [".zip", ".7z", ".nes", ".smc", ".sfc", ".gba", ".gb", ".gbc", ".md", ".bin",
         ".gen", ".iso", ".cue", ".chd", ".gdi", ".cdi", ".3ds", ".cci", ".cxi", ".cia",
-        ".3dsx", ".nsp", ".xci", ".wud", ".wux", ".rpx", ".lnk", ".exe"];
+        ".3dsx", ".nsp", ".xci", ".wud", ".wux", ".rpx", ".lnk", ".exe",
+        // 图库索引里给的是图片文件名，扩展名也要剥掉，否则精确匹配失效
+        ".png", ".jpg", ".jpeg", ".webp"];
     let mut s = name.to_lowercase();
     for e in exts {
         if s.ends_with(e) { s.truncate(s.len() - e.len()); break; }
@@ -61,13 +69,31 @@ struct Index {
     list: Vec<(String, String)>,
 }
 
+/// 地区优先级：同一游戏多版本时优先选通用美术（World > US > Europe > Japan/Asia）
+fn region_rank(name: &str) -> u8 {
+    let l = name.to_lowercase();
+    if l.contains("(world") { 0 }
+    else if l.contains("(us") { 1 }
+    else if l.contains("(europe") { 2 }
+    else if l.contains("(japan") { 3 }
+    else { 4 }
+}
+
 fn build_index(names: &[String]) -> Index {
-    let mut exact = HashMap::new();
+    let mut exact: HashMap<String, String> = HashMap::new();
     let mut list = Vec::new();
     for name in names {
         let n = normalize(name);
         if n.is_empty() { continue; }
-        exact.entry(n.clone()).or_insert_with(|| name.clone());
+        match exact.get(&n) {
+            None => { exact.insert(n.clone(), name.clone()); }
+            Some(cur) => {
+                // 同名多地区版本：保留地区优先级更高的那个
+                if region_rank(name) < region_rank(cur) {
+                    exact.insert(n.clone(), name.clone());
+                }
+            }
+        }
         list.push((n, name.clone()));
     }
     Index { exact, list }
@@ -87,6 +113,12 @@ fn match_name(index: &Index, title: &str) -> Option<String> {
     add(trimmed);
     // 去中文（保留英文部分）
     add(&title.chars().filter(|c| (*c as u32) < 0x4e00).collect::<String>());
+    // 中文名 → 英文基础名（中文 ROM 名的关键）
+    if let Some(en) = cn_to_en(title) {
+        add(&en);
+        let head = en.trim_end_matches(|c: char| c.is_ascii_digit()).trim();
+        if head.len() > 1 { add(head); }
+    }
 
     for b in &bases {
         if let Some(v) = index.exact.get(b) { return Some(v.clone()); }
@@ -94,12 +126,59 @@ fn match_name(index: &Index, title: &str) -> Option<String> {
     for b in &bases {
         if b.len() < 5 { continue; }
         for (n, name) in &index.list {
-            if n == b || n.starts_with(&format!("{} ", b)) || n.starts_with(b) {
+            if n == b || n.starts_with(&format!("{} ", b)) || n.starts_with(b.as_str()) {
+                return Some(name.clone());
+            }
+            // 反向兼容：查询名带续作号（"contra 2"），图库只有基础名（"Contra"）
+            if n.len() >= 5 && b.starts_with(&format!("{} ", n)) {
                 return Some(name.clone());
             }
         }
     }
     None
+}
+
+/// 中文游戏名 → 英文名别名表（对齐 Electron main/covers.js 的 CN_ALIAS）
+const CN_ALIAS: [(&str, &str); 44] = [
+    ("重装机兵", "Metal Max"), ("魂斗罗", "Contra"), ("坦克大战", "Battle City"),
+    ("三目童子", "Mitsume ga Tooru"), ("冒险岛", "Adventure Island"), ("加纳战机", "Gun-Nac"),
+    ("双截龙", "Double Dragon"), ("幽游白书", "Yuu Yuu Hakusho"), ("影子传说", "The Legend of Kage"),
+    ("忍者神龟", "Teenage Mutant Ninja Turtles"), ("忍者龙剑传", "Ninja Gaiden"),
+    ("成龙踢馆", "Spartan X"), ("松鼠大作战", "Chip 'n Dale Rescue Rangers"),
+    ("沙罗曼蛇", "Salamander"), ("超级马里奥", "Super Mario Bros"), ("马里奥", "Super Mario Bros"),
+    ("塞尔达传说", "The Legend of Zelda"), ("口袋妖怪", "Pokemon"), ("囗袋妖怪", "Pokemon"),
+    ("龙珠", "Dragon Ball"), ("怒之铁拳", "Streets of Rage"), ("蝙蝠侠", "Batman"),
+    ("惩罚者", "The Punisher"), ("超级忍", "Shinobi"), ("阿拉丁", "Aladdin"),
+    ("快打旋风", "Final Fight"), ("圆桌武士", "Knights of the Round"), ("恶魔城", "Castlevania"),
+    ("火箭骑士", "Rocket Knight"), ("炸弹人", "Bomberman"), ("俄罗斯方块", "Tetris"),
+    ("最终幻想", "Final Fantasy"), ("真女神转生", "Shin Megami Tensei"),
+    ("侠盗猎车手", "Grand Theft Auto"), ("古惑狼", "Crash Bandicoot"),
+    ("网球王子", "Tennis no Ouji-sama"), ("赤色要塞", "Jackal"), ("绿色兵团", "Rush'n Attack"),
+    ("荒野大镖客", "Gun.Smoke"), ("洛克人", "Mega Man"), ("功夫", "Kung Fu"),
+    ("热血", "Kunio-kun"), ("快打刑事", "Riot City"), ("雷鸟", "Thunderbirds"),
+];
+
+/// ROM 名字里的汉化/魔改标记词，匹配前要去掉
+const HACK_WORDS: [&str; 23] = [
+    "无限命", "无限血", "无敌版", "无敌", "加强版", "汉化版", "中文版", "修改版",
+    "完全版", "国际版", "日版", "欧版", "美版", "版本", "hack", "HACK", "作弊",
+    "不减", "齐全", "完美", "版", "强植版", "强植",
+];
+
+/// 中文名转英文基础名：命中别名后，剥掉汉化/魔改词，再取续作编号。
+/// 例：「重装机兵强植版V63」→ Metal Max；「魂斗罗2」→ Contra 2
+pub fn cn_to_en(title: &str) -> Option<String> {
+    let (cn, en) = CN_ALIAS.iter().find(|(cn, _)| title.contains(cn))?;
+    let pos = title.find(cn)? + cn.len();
+    let mut rest = title[pos..].to_string();
+    for w in HACK_WORDS { rest = rest.replace(w, " "); }
+    for c in ['：', ':', '，', ',', '、', '。', '.', '-'] { rest = rest.replace(c, " "); }
+    // 只认纯数字 token（"V63" 这类版本号不当作续作编号）
+    let num = rest
+        .split_whitespace()
+        .find(|t| !t.is_empty() && t.len() <= 2 && t.chars().all(|c| c.is_ascii_digit()))
+        .unwrap_or("");
+    if num.is_empty() { Some((*en).to_string()) } else { Some(format!("{} {}", en, num)) }
 }
 
 fn index_path(cache_dir: &Path, system: &str) -> PathBuf {
@@ -127,8 +206,8 @@ fn load_index(system: &str, cache_dir: &Path) -> Option<Index> {
             }
         }
     }
-    // 联网拉索引：libretro 目录页 → GitHub API
-    let names = match fetch_from_libretro(system).or_else(|| fetch_from_github(system)) {
+    // 联网拉索引：GitHub 子树 API
+    let names = match fetch_from_github(system) {
         Some(n) if !n.is_empty() => n,
         _ => {
             if let Ok(mut m) = failed.lock() { m.insert(system.to_string()); }
@@ -140,39 +219,28 @@ fn load_index(system: &str, cache_dir: &Path) -> Option<Index> {
     Some(build_index(&names))
 }
 
-fn fetch_from_libretro(system: &str) -> Option<Vec<String>> {
-    let url = format!("{}/{}/Named_Boxarts/", LIBRETRO, urlencode(system));
-    let bytes = http_get(&url, 8)?;
-    let html = String::from_utf8_lossy(&bytes);
-    let mut names = Vec::new();
-    // 解析 href="xxx.png"
-    let mut rest = html.as_ref();
-    while let Some(pos) = rest.find("href=\"") {
-        rest = &rest[pos + 6..];
-        let end = rest.find('"')?;
-        let href = &rest[..end];
-        if href.to_lowercase().ends_with(".png") && !href.contains('?') {
-            let name = href.rsplit('/').next().unwrap_or("").trim_end_matches(".png");
-            if !name.is_empty() { names.push(url_decode(name)); }
-        }
-        rest = &rest[end + 1..];
-    }
-    if names.is_empty() { None } else { Some(names) }
-}
-
+/// 索引源：GitHub 子树 API —— 只列 Named_Boxarts 一个目录。
+/// 不用 `?recursive=1`（整个仓库数万文件，JSON 4MB+/易截断超时）；
+/// 子树接口 + gzip 实测 448KB / 12 秒 / 13896 条，完整不截断。
 fn fetch_from_github(system: &str) -> Option<Vec<String>> {
-    let repo = system.replace(' ', "_");
-    let url = format!("https://api.github.com/repos/libretro-thumbnails/{}/git/trees/master?recursive=1", repo);
-    let bytes = http_get(&url, 15)?;
+    let repo = repo_of(system);
+    let url = format!(
+        "https://api.github.com/repos/libretro-thumbnails/{}/git/trees/master:Named_Boxarts",
+        repo
+    );
+    let bytes = http_get(&url, 90)?;
     let data: Value = serde_json::from_slice(&bytes).ok()?;
+    if data.get("truncated").and_then(|v| v.as_bool()).unwrap_or(false) {
+        // 截断说明目录超大，仍尽量用已拿到的部分
+    }
     let mut names = Vec::new();
     if let Some(tree) = data.get("tree").and_then(|v| v.as_array()) {
         for item in tree {
             if let Some(p) = item.get("path").and_then(|v| v.as_str()) {
-                let low = p.to_lowercase();
-                if low.starts_with("named_boxarts/") && low.ends_with(".png") {
-                    names.push(p.rsplit('/').next().unwrap_or("").trim_end_matches(".png").to_string());
-                }
+                if !p.to_lowercase().ends_with(".png") { continue; }
+                // 子树的 path 相对于 Named_Boxarts（可能含子目录前缀）
+                let name = p.rsplit('/').next().unwrap_or("").trim_end_matches(".png");
+                if !name.is_empty() { names.push(name.to_string()); }
             }
         }
     }
@@ -216,16 +284,23 @@ fn hex_val(b: u8) -> Option<u8> {
 
 fn repo_of(system: &str) -> String { system.replace(' ', "_") }
 
-/// 下载 libretro 封面：CDN 优先，源站兜底
+/// 下载 libretro 封面：GitHub 加速代理优先 → jsDelivr → 官方源站
 fn download_image(system: &str, name: &str) -> Option<Vec<u8>> {
-    let encoded = urlencode(name);
+    let file = urlencode(&format!("{}.png", name));
     let repo = repo_of(system);
-    let cdn = format!("{}/{}@master/Named_Boxarts/{}.png", CDN, repo, encoded);
-    if let Some(b) = http_get(&cdn, 25) {
+    // 1) 加速代理（实测可直连，返回真实图片）
+    let proxied = format!("{}/{}/master/Named_Boxarts/{}", GH_PROXY, repo, file);
+    if let Some(b) = http_get(&proxied, 30) {
         if b.len() > 800 { return Some(b); }
     }
-    let origin = format!("{}/{}/Named_Boxarts/{}.png", LIBRETRO, urlencode(system), encoded);
-    if let Some(b) = http_get(&origin, 40) {
+    // 2) jsDelivr（libretro 仓库过大时 403，小仓库可用）
+    let cdn = format!("{}/{}@master/Named_Boxarts/{}", CDN, repo, file);
+    if let Some(b) = http_get(&cdn, 20) {
+        if b.len() > 800 { return Some(b); }
+    }
+    // 3) 官方源站（目录索引已停用，但文件可能仍在）
+    let origin = format!("{}/{}/Named_Boxarts/{}", LIBRETRO, urlencode(system), file);
+    if let Some(b) = http_get(&origin, 20) {
         if b.len() > 800 { return Some(b); }
     }
     None
@@ -291,5 +366,35 @@ mod tests {
         assert_eq!(url_decode("Super%20Mario%20Bros"), "Super Mario Bros");
         assert_eq!(url_decode("Pok%C3%A9mon"), "Pokémon");
     }
+
+    #[test]
+    fn cn_name_maps_to_english_base() {
+        // 汉化/魔改词要被剥掉，不把 V63 这类版本号当续作编号
+        assert_eq!(cn_to_en("5.重装机兵强植版V63").as_deref(), Some("Metal Max"));
+        assert_eq!(cn_to_en("魂斗罗2").as_deref(), Some("Contra 2"));
+        assert_eq!(cn_to_en("超级马里奥").as_deref(), Some("Super Mario Bros"));
+        assert_eq!(cn_to_en("完全不相干"), None);
+    }
+
+    #[test]
+    fn chinese_rom_title_matches_libretro_index() {
+        let idx = build_index(&[
+            "Metal Max (Japan).png".into(),
+            "Contra (USA).png".into(),
+        ]);
+        assert_eq!(match_name(&idx, "5.重装机兵强植版V63"), Some("Metal Max (Japan).png".into()));
+        assert_eq!(match_name(&idx, "魂斗罗"), Some("Contra (USA).png".into()));
+    }
+
+    #[test]
+    fn multi_region_prefers_world_then_us() {
+        let idx = build_index(&[
+            "Aliens (Asia).png".into(),
+            "Aliens (US).png".into(),
+            "Aliens (World set 1).png".into(),
+        ]);
+        assert_eq!(match_name(&idx, "aliens"), Some("Aliens (World set 1).png".into()));
+    }
 }
+
 
