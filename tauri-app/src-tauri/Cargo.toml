@@ -1,6 +1,6 @@
 [package]
 name = "dianyou-tauri"
-version = "1.20.7"
+version = "1.20.8"
 description = "点游 LittleGame - 一站式游戏前端（Tauri 版）"
 authors = ["点游"]
 edition = "2021"
