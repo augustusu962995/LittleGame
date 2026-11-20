@@ -1,8 +1,33 @@
 # 点游 · 当前状态快照
 
-> 最后更新：2026-11-19 20:30
+> 最后更新：2026-11-20 20:25
 > 这份文件随源码一起推送到 Gitee。换设备/换 AI 后先看这里，再看 RUNBOOK.md。
 > **核实平台数据请以后台实际页面为准，不要用 AI 的记忆或截图 OCR 猜。**
+
+---
+
+## 🔄 2026-11-20 新设备/新账号交接（话术验证成功）
+
+- 用户用 RUNBOOK 第 0 节的「启动话术」在新会话接手，6 步核对全部执行：
+  - 事实源：发现本地 STATUS.md 落后远程 5 个提交，**改为以远程为准**
+  - 源码：本地 `e74b810` → 已 fast-forward 到 `9bd586b`
+  - 凭据：`.gitee.json` / `keys/private.pem` / `keys/public.hex` 全部就位
+  - 账号：快手、闲鱼已登录；千牛停在登录页需扫码
+  - 进度：核实出 Day6 未发、闲鱼卡在定价、v1.20.8 待发
+- **结论：话机制有效**——靠它发现了本地记忆与真实进度的偏差。
+
+### 本次完成（用户指令「123继续」+「全删，上传1.20.8」）
+1. ✅ 源码同步到远程最新
+2. ✅ **v1.20.8 已发布**：https://gitee.com/one1eno/dianyou/releases/tag/v1.20.8
+   - 发布前发现昨晚漏改三个版本字段（exe 属性还是 1.20.7），已修正为 1.20.8 并重新编译打包
+   - 包 `dianyou-1.20.8-win64.zip` 86.9MB，单卷，匿名下载验证通过
+   - 封面认领修复已编进 exe（验证过二进制含「认领/adopt」字符串），42 项单测全过
+3. ✅ 快手 **Day6 营销版视频已发布**（20:12，状态「审核中」，作品 5→6 待审核通过后生效）
+   - 用草稿「继续编辑」恢复，文案「官网 39 元，24 小时免费试用…私信我领试用版」+ 4 话题，封面换成游戏画面
+   - 发完需在 1 小时内回评论 + 发置顶钩子
+4. ✅ **Gitee 10 个旧 Release 全删**（v1.18.5~v1.20.7），解决 1GB 附件配额满的问题
+   - 元数据已备份到 `build/gitee-releases-backup-before-delete.json`（未提交仓库）
+   - ⚠️ `update.json` 仍指向 v1.19.2，但该 Release 已删 → 老 Electron 用户自动更新会失效（用户已知悉并选择全删）
 
 ---
 
@@ -10,10 +35,12 @@
 
 | 项 | 状态 |
 |---|---|
-| 最新版本 | **v1.20.7**（2026-11-19 发布） |
-| Gitee | https://gitee.com/one1eno/dianyou/releases/tag/v1.20.7 |
-| 包名 | `dianyou-1.20.7-win64.zip`（86.9 MB，单卷，匿名下载已验证） |
-| 本地交付包 | `D:\点游\`（18MB exe 已换成 7.2MB 新 exe） |
+| 最新版本 | **v1.20.9**（2026-11-20 发布，手柄 Steam 大屏化） |
+| Gitee | https://gitee.com/one1eno/dianyou/releases/tag/v1.20.9 |
+| 上一版 | v1.20.8（封面认领修复）https://gitee.com/one1eno/dianyou/releases/tag/v1.20.8 |
+| 包名 | `dianyou-1.20.9-win64.zip`（86.9 MB，单卷，匿名下载已验证） |
+| 本地交付包 | `D:\点游\`（仍是旧 exe，未覆盖；换新需把新版 exe 复制过去或整体重打包） |
+| Gitee Release | 旧 10 个已全删（v1.18.5~v1.20.7），仅保留 v1.20.8 / v1.20.9；元数据备份在 `build/gitee-releases-backup-before-delete.json` |
 | 官网 | 源文件已同步进仓库 `dianyou-site/`（v1.20.7，下载链接已改为 Gitee Release 直链，不依赖发布站账号） |
 | 官网落地页 | ✅ 已新建仓库根目录 `README.md`：介绍 + 截图 + Release 直链，Gitee 仓库首页直接可见，零账号依赖 |
 | **官网新线上（多账号可编辑）** | ✅ https://workbuddy.link/p/OTYI5MwGyV6YWU0lOZe0fW （2026-11-19 发布，公开可见） |
@@ -22,7 +49,20 @@
 | 官网旧应用归属 | 应用 `wbapp_R3AemlaBv5irLq8OWkxDqW`，链接 `https://dianyou-game.app.workbuddy.host/?sharecode=P24MSQS5DL`。发布它的 WorkBuddy 账号 ID = `ffde56df-7562-4558-b7f9-ef1f25a6a66a`（见下） |
 | update.json | 按设计未改，老用户不会自动更新到 Rust 版（避免覆盖 data） |
 
-### 🔧 2026-11-19 深夜：封面不更新修复（待发版 v1.20.8）
+### 2026-11-20 晚：手柄操作向 Steam 大屏靠拢（v1.20.9）
+- 调研结论（Explore 只读）：原有覆盖方向导航/三行标签/静态提示/死区/屏保唤醒，差距在震动、上下文提示、长按语义、平滑滚动、断连提示
+- 本次已落地 4 项低投入高感知改进（改 `renderer/app.js`、`renderer/index.html`、`renderer/styles.css`）：
+  1. **手柄震动反馈**：新增 `rumble(kind)`（dual-rumble，弱/强/启动/收藏四档），挂在方向移动、确认、收藏、启动游戏；设置页新增「手柄震动」开关
+  2. **上下文按键提示**：`renderPadHints()` 按 browse/detail/settings/dialog/game 五种上下文输出不同提示，挂到 renderAll + 各 open/close
+  3. **长按语义**：B 短按逐层返回、长按 600ms 直接回主页；按住 A 500ms 后方向重复压到 60ms 实现快进浏览
+  4. **断连/恢复提示 + 输入源切换**：加 `gamepaddisconnected` 监听、重连 toast；手柄输入时 body 加 `input-pad` 隐藏鼠标指针并强化焦点框，鼠标移动切回 `input-mouse`
+- 未做（后续可选）：右摇杆模拟鼠标指针、自由键位重映射、`gameHints` 僵尸设置（开关无效果）
+- 启动冒烟测试通过（深色界面 + 授权面板正常，无白屏）；JS 语法检查 + 混淆产物语法检查通过
+- 目标版本 **v1.20.9**：✅ 已编译、打包、发布，匿名下载验证通过
+  → https://gitee.com/one1eno/dianyou/releases/tag/v1.20.9 （`dianyou-1.20.9-win64.zip` 86.9MB）
+- ⚠️ Gitee 附件配额 1GB：v1.20.8 发布后剩余空间已不多，下次发版前可能需要再清理旧 Release
+
+### 🔧 2026-11-19 深夜：封面不更新修复（已随 v1.20.8 发布）
 - 用户现象：下载 GAME 包覆盖后重新扫描，大部分游戏无封面（全是程序化占位图）
 - 根因三条：
   1. 扫描/投影时 `cover` 只从旧库记录继承，**不去磁盘认领已存在的封面**（covers/ 里其实有 448 张 STEAM + 各平台共 793 张）
