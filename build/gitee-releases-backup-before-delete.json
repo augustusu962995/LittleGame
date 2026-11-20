@@ -1,0 +1,286 @@
+{
+  "backup_at": "2026-11-20T20:09:55.961552",
+  "note": "Gitee Release 元数据备份（删除前）",
+  "releases": [
+    {
+      "id": 1311269,
+      "tag": "v1.18.5",
+      "name": "点游 v1.18.5",
+      "body": "## 点游 v1.18.5\n\n- 更新源从腾讯云 COS 迁到 Gitee：以后版本都在 Gitee 发布，官网下载按钮也指向 Gitee 发行版页，免费无需登录\n- 设置 → 检查更新支持分卷自动下载：Gitee 单附件限 100MB，安装包切成 2 卷，客户端逐卷下载、校验大小并自动合成完整 zip\n- 修正 Gitee 下载页地址：/releases/latest 会跳去下载源码包，官网和更新提示统一改指 /releases 附件列表页\n- 仓库已设为公开，两个分卷、merge.bat、下载说明都可以匿名直接下载\n\n---\n安装包 146.6MB，超过 Gitee 单附件 100MB 上限，已切成 2 卷。\n把全部 .part 文件和 merge.bat 放同一文件夹，双击 bat 即可合成完整 zip。\n也可以直接在软件里「设置 → 检查更新 → 下载」，客户端会自动下载合并。\n\n解压后覆盖旧文件夹，**data 目录不要删**（游戏库、封面、存档都在里面）。",
+      "assets": [
+        {
+          "name": "dianyou-1.18.5-win64.zip.part1",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.18.5/dianyou-1.18.5-win64.zip.part1"
+        },
+        {
+          "name": "dianyou-1.18.5-win64.zip.part2",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.18.5/dianyou-1.18.5-win64.zip.part2"
+        },
+        {
+          "name": "merge.bat",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.18.5/merge.bat"
+        },
+        {
+          "name": "README.txt",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.18.5/README.txt"
+        },
+        {
+          "name": "v1.18.5.zip",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.18.5.zip"
+        },
+        {
+          "name": "v1.18.5.tar.gz",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.18.5.tar.gz"
+        }
+      ]
+    },
+    {
+      "id": 1312527,
+      "tag": "v1.18.6",
+      "name": "点游 v1.18.6",
+      "body": "## 点游 v1.18.6\n\n- 启动页改成 Steam 大屏样式：全屏氛围底 + 大字号品牌 + 三块信息卡，进游戏前不再一闪而过\n- 平台分类从左侧竖栏移到顶部横向栏，右侧固定「连接平台 / 同步平台游戏 / 重新扫描」，窄屏自动收成图标\n- 整体换成苹果玻璃质感：Win11 系统亚克力底 + 毛玻璃卡片、大圆角、高光边，标题栏与状态栏同步\n- 首页排版放大：主视觉更高、三列卡片更宽松、游戏库数字与快捷入口不再挤在一起\n- 平台连接：Steam 填 API Key + SteamID 即可绑定，绑定后每次启动自动同步官方库（含未安装的游戏）；Epic / GOG / EA / Battle.net / Ubisoft 装好就自动识别，不需要账号\n- 修复：删掉左侧栏后「重新扫描」按钮失效会让启动页卡住，已修好并加了启动兜底\n\n---\n安装包 145.9MB，超过 Gitee 单附件 100MB 上限，已切成 2 卷。\n把全部 .part 文件和 merge.bat 放同一文件夹，双击 bat 即可合成完整 zip。\n也可以直接在软件里「设置 → 检查更新 → 下载」，客户端会自动下载合并。\n\n解压后覆盖旧文件夹，**data 目录不要删**（游戏库、封面、存档都在里面）。",
+      "assets": [
+        {
+          "name": "dianyou-1.18.6-win64.zip.part1",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.18.6/dianyou-1.18.6-win64.zip.part1"
+        },
+        {
+          "name": "dianyou-1.18.6-win64.zip.part2",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.18.6/dianyou-1.18.6-win64.zip.part2"
+        },
+        {
+          "name": "merge.bat",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.18.6/merge.bat"
+        },
+        {
+          "name": "README.txt",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.18.6/README.txt"
+        },
+        {
+          "name": "v1.18.6.zip",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.18.6.zip"
+        },
+        {
+          "name": "v1.18.6.tar.gz",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.18.6.tar.gz"
+        }
+      ]
+    },
+    {
+      "id": 1312635,
+      "tag": "v1.19.0",
+      "name": "点游 v1.19.0",
+      "body": "## 点游 v1.19.0\n\n- 取消客厅 / 电视模式：电脑和电视统一用同一套大屏布局，海报卡片整体放大，不再有 zoom 差异\n- 首页删掉「游戏库」与「快捷方式」两列，主卡片改成整行大卡：封面 246px、标题 38px、按钮 50px 高\n- 「快捷方式」移到顶部栏，点「快捷」直接展开；新增「其他」菜单：按键说明 / 全屏 / 音效 / 重新扫描 / 启动与显示\n- 「PC 游戏」改名「平台游戏」，并移到平台分类的最后一位（Switch / 任天堂 / 索尼 / 世嘉 / 街机 / 平台游戏）\n- 手柄与键盘焦点改成空间导航：上能走到顶部平台分类、标签栏，左右能横穿分类，不再只能选四个标签和卡片\n- 首页整幅背景跟随最下方「快速开始」的推荐游戏，换一批或把鼠标移到某张卡上，背景一起换\n- 性能：大面积毛玻璃降档、首页大卡不再实时模糊、卡片阴影精简，改善打开与滚动卡顿\n\n---\n安装包 145.9MB，超过 Gitee 单附件 100MB 上限，已切成 2 卷。\n把全部 .part 文件和 merge.bat 放同一文件夹，双击 bat 即可合成完整 zip。\n也可以直接在软件里「设置 → 检查更新 → 下载」，客户端会自动下载合并。\n\n解压后覆盖旧文件夹，**data 目录不要删**（游戏库、封面、存档都在里面）。",
+      "assets": [
+        {
+          "name": "dianyou-1.19.0-win64.zip.part1",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.0/dianyou-1.19.0-win64.zip.part1"
+        },
+        {
+          "name": "dianyou-1.19.0-win64.zip.part2",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.0/dianyou-1.19.0-win64.zip.part2"
+        },
+        {
+          "name": "merge.bat",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.0/merge.bat"
+        },
+        {
+          "name": "README.txt",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.0/README.txt"
+        },
+        {
+          "name": "v1.19.0.zip",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.19.0.zip"
+        },
+        {
+          "name": "v1.19.0.tar.gz",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.19.0.tar.gz"
+        }
+      ]
+    },
+    {
+      "id": 1312770,
+      "tag": "v1.19.1",
+      "name": "点游 v1.19.1",
+      "body": "## 点游 v1.19.1\n\n- 首页整幅背景直接显示当前推荐游戏的海报：轻微柔化、提亮到七成，不再是一团模糊色块\n- 鼠标移到任意游戏卡、或用手柄/键盘选中卡片时，背景会跟着换成那张海报\n- 首页大卡片加了一层深底，背景再花也不会干扰标题与按钮的阅读\n\n---\n安装包 145.9MB，超过 Gitee 单附件 100MB 上限，已切成 2 卷。\n把全部 .part 文件和 merge.bat 放同一文件夹，双击 bat 即可合成完整 zip。\n也可以直接在软件里「设置 → 检查更新 → 下载」，客户端会自动下载合并。\n\n解压后覆盖旧文件夹，**data 目录不要删**（游戏库、封面、存档都在里面）。",
+      "assets": [
+        {
+          "name": "dianyou-1.19.1-win64.zip.part1",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.1/dianyou-1.19.1-win64.zip.part1"
+        },
+        {
+          "name": "dianyou-1.19.1-win64.zip.part2",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.1/dianyou-1.19.1-win64.zip.part2"
+        },
+        {
+          "name": "merge.bat",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.1/merge.bat"
+        },
+        {
+          "name": "README.txt",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.1/README.txt"
+        },
+        {
+          "name": "v1.19.1.zip",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.19.1.zip"
+        },
+        {
+          "name": "v1.19.1.tar.gz",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.19.1.tar.gz"
+        }
+      ]
+    },
+    {
+      "id": 1312820,
+      "tag": "v1.19.2",
+      "name": "点游 v1.19.2",
+      "body": "## 点游 v1.19.2\n\n- 修复：打包版一直提示「试用已结束、请激活」，即使输入过激活码也没用——原因是 Electron 内置的加密库验不了 Ed25519 签名，已改成纯 JS 验签，旧激活码继续有效\n- 修复：启动时可能把已保存的激活码覆盖成空字符串，导致下次又要重新输入；已在读回激活码时一并保留原文\n- 首页背景继续显示当前推荐游戏的海报\n\n---\n安装包 146.0MB，超过 Gitee 单附件 100MB 上限，已切成 2 卷。\n把全部 .part 文件和 merge.bat 放同一文件夹，双击 bat 即可合成完整 zip。\n也可以直接在软件里「设置 → 检查更新 → 下载」，客户端会自动下载合并。\n\n解压后覆盖旧文件夹，**data 目录不要删**（游戏库、封面、存档都在里面）。",
+      "assets": [
+        {
+          "name": "dianyou-1.19.2-win64.zip.part1",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.2/dianyou-1.19.2-win64.zip.part1"
+        },
+        {
+          "name": "dianyou-1.19.2-win64.zip.part2",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.2/dianyou-1.19.2-win64.zip.part2"
+        },
+        {
+          "name": "merge.bat",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.2/merge.bat"
+        },
+        {
+          "name": "README.txt",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.2/README.txt"
+        },
+        {
+          "name": "v1.19.2.zip",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.19.2.zip"
+        },
+        {
+          "name": "v1.19.2.tar.gz",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.19.2.tar.gz"
+        }
+      ]
+    },
+    {
+      "id": 1324726,
+      "tag": "v1.20.3",
+      "name": "点游 v1.20.3",
+      "body": "## 点游 v1.20.3\n\n全新重构版：游戏扫描、启动、窗口托管、手柄、金手指、性能档位、封面、激活与试用校验\n全部重写，启动更快、体积更小。\n\n- 免安装压缩包约 21MB，解压双击即玩\n- 内置完整性与试用校验，改系统时间不能重置试用\n- 首页自带官方游戏目录（PC + Switch），全新安装打开就有内容\n- 新增：大厅静止 60 秒自动全屏轮播游戏海报，优先展示已下载的游戏；任意操作即返回\n- 与旧版共用同一套 data 目录格式，可以把旧数据整个搬过来\n\n---\n解压后双击「点游.exe」，不用安装。本包不含任何游戏文件。",
+      "assets": [
+        {
+          "name": "dianyou-1.20.3-win64.zip",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.3/dianyou-1.20.3-win64.zip"
+        },
+        {
+          "name": "README.txt",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.3/README.txt"
+        },
+        {
+          "name": "v1.20.3.zip",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.20.3.zip"
+        },
+        {
+          "name": "v1.20.3.tar.gz",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.20.3.tar.gz"
+        }
+      ]
+    },
+    {
+      "id": 1325060,
+      "tag": "v1.20.4",
+      "name": "点游 v1.20.4",
+      "body": "## 点游 v1.20.4\n\n全新重构版：游戏扫描、启动、窗口托管、手柄、金手指、性能档位、封面、激活与试用校验\n全部重写，启动更快、体积更小。\n\n- 免安装压缩包约 21MB，解压双击即玩\n- 内置完整性与试用校验，改系统时间不能重置试用\n- 首页自带官方游戏目录（PC + Switch），全新安装打开就有内容\n- 新增：大厅静止 60 秒自动全屏轮播游戏海报，优先展示已下载的游戏；任意操作即返回\n- 与旧版共用同一套 data 目录格式，可以把旧数据整个搬过来\n\n---\n解压后双击「点游.exe」，不用安装。本包不含任何游戏文件。",
+      "assets": [
+        {
+          "name": "dianyou-1.20.4-win64.zip",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.4/dianyou-1.20.4-win64.zip"
+        },
+        {
+          "name": "README.txt",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.4/README.txt"
+        },
+        {
+          "name": "v1.20.4.zip",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.20.4.zip"
+        },
+        {
+          "name": "v1.20.4.tar.gz",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.20.4.tar.gz"
+        }
+      ]
+    },
+    {
+      "id": 1325121,
+      "tag": "v1.20.5",
+      "name": "点游 v1.20.5",
+      "body": "## 点游 v1.20.5\n\n全新重构版：游戏扫描、启动、窗口托管、手柄、金手指、性能档位、封面、激活与试用校验\n全部重写，启动更快、体积更小。\n\n- 免安装压缩包约 21MB，解压双击即玩\n- 内置完整性与试用校验，改系统时间不能重置试用\n- 首页自带官方游戏目录（PC + Switch），全新安装打开就有内容\n- 新增：大厅静止 60 秒自动全屏轮播游戏海报，优先展示已下载的游戏；任意操作即返回\n- 与旧版共用同一套 data 目录格式，可以把旧数据整个搬过来\n\n---\n解压后双击「点游.exe」，不用安装。本包不含任何游戏文件。",
+      "assets": [
+        {
+          "name": "dianyou-1.20.5-win64.zip",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.5/dianyou-1.20.5-win64.zip"
+        },
+        {
+          "name": "README.txt",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.5/README.txt"
+        },
+        {
+          "name": "v1.20.5.zip",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.20.5.zip"
+        },
+        {
+          "name": "v1.20.5.tar.gz",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.20.5.tar.gz"
+        }
+      ]
+    },
+    {
+      "id": 1325328,
+      "tag": "v1.20.6",
+      "name": "点游 v1.20.6",
+      "body": "## 点游 v1.20.6\n\n全新重构版：游戏扫描、启动、窗口托管、手柄、金手指、性能档位、封面、激活与试用校验\n全部重写，启动更快、体积更小。\n\n- 免安装压缩包约 90MB，解压双击即玩\n- 内置完整性与试用校验，改系统时间不能重置试用\n- 首页自带官方游戏目录（PC + Switch），全新安装打开就有内容\n- 新增：大厅静止 60 秒自动全屏轮播游戏海报，优先展示已下载的游戏；任意操作即返回\n- 与旧版共用同一套 data 目录格式，可以把旧数据整个搬过来\n\n---\n解压后双击「点游.exe」，不用安装。本包不含任何游戏文件。",
+      "assets": [
+        {
+          "name": "dianyou-1.20.6-win64.zip",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.6/dianyou-1.20.6-win64.zip"
+        },
+        {
+          "name": "README.txt",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.6/README.txt"
+        },
+        {
+          "name": "v1.20.6.zip",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.20.6.zip"
+        },
+        {
+          "name": "v1.20.6.tar.gz",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.20.6.tar.gz"
+        }
+      ]
+    },
+    {
+      "id": 1328350,
+      "tag": "v1.20.7",
+      "name": "点游 v1.20.7",
+      "body": "## 点游 v1.20.7\n\n全新重构版：游戏扫描、启动、窗口托管、手柄、金手指、性能档位、封面、激活与试用校验\n全部重写，启动更快、体积更小。\n\n- 免安装压缩包约 87MB，解压双击即玩\n- 内置完整性与试用校验，改系统时间不能重置试用\n- 首页自带官方游戏目录（PC + Switch），全新安装打开就有内容\n- 新增：大厅静止 60 秒自动全屏轮播游戏海报，优先展示已下载的游戏；任意操作即返回\n- 与旧版共用同一套 data 目录格式，可以把旧数据整个搬过来\n\n---\n解压后双击「点游.exe」，不用安装。本包不含任何游戏文件。",
+      "assets": [
+        {
+          "name": "dianyou-1.20.7-win64.zip",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.7/dianyou-1.20.7-win64.zip"
+        },
+        {
+          "name": "README.txt",
+          "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.7/README.txt"
+        },
+        {
+          "name": "v1.20.7.zip",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.20.7.zip"
+        },
+        {
+          "name": "v1.20.7.tar.gz",
+          "url": "https://gitee.com/one1eno/dianyou/archive/refs/tags/v1.20.7.tar.gz"
+        }
+      ]
+    }
+  ]
+}
