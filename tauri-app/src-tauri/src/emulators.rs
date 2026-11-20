@@ -7,6 +7,69 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+/// 模拟器候选相对路径（对齐 Electron EMULATOR_PROBES）
+pub const EMULATOR_PROBES: &[(&str, &[&str])] = &[
+    ("retroarch", &["RetroArch/retroarch.exe", "RetroArch/retroarch_x64.exe"]),
+    ("duckstation", &[
+        "DuckStation/duckstation-qt-x64-ReleaseLTCG.exe",
+        "DuckStation/duckstation-qt-x64-ReleaseAVX2.exe",
+        "DuckStation/duckstation-nogui-x64-ReleaseLTCG.exe",
+        "DuckStation/duckstation-qt-x64-Release.exe",
+        "DuckStation/duckstation-qt-x64-ReleaseSSE4.exe",
+    ]),
+    ("pcsx2", &["pcsx2/pcsx2-qt.exe", "pcsx2/pcsx2.exe"]),
+    ("ppsspp", &["ppsspp/PPSSPPWindows64.exe", "ppsspp/PPSSPPWindows.exe"]),
+    ("rpcs3", &["rpcs3/rpcs3.exe"]),
+    ("cemu", &["Cemu/Cemu.exe"]),
+    ("ryujinx", &["Ryujinx/Ryujinx.exe", "RyujinxGreemdev132/Ryujinx.exe"]),
+    ("azahar", &["azaharplus2132/azahar.exe"]),
+    ("citra", &["citra/citra-qt.exe"]),
+    ("yuzu", &["yuzu/yuzu.exe", "yuzu4176/yuzu.exe"]),
+    ("eden", &["eden/eden.exe"]),
+    ("citron", &["Citron07/citron.exe"]),
+];
+
+/// 模拟器显示名（对齐 Electron EMULATOR_LABELS）
+pub fn emulator_labels() -> Value {
+    json!({
+        "retroarch":"RetroArch","duckstation":"DuckStation","pcsx2":"PCSX2","ppsspp":"PPSSPP",
+        "rpcs3":"RPCS3","cemu":"Cemu","ryujinx":"Ryujinx","azahar":"Azahar","citra":"Citra",
+        "yuzu":"yuzu","eden":"Eden","citron":"Citron","launcher":"平台客户端","direct":"直接启动"
+    })
+}
+
+/// 在模拟器根目录探测所有可用模拟器
+pub fn detect_emulators(root: &str) -> Value {
+    let mut found = serde_json::Map::new();
+    if root.is_empty() || !Path::new(root).is_dir() { return Value::Object(found); }
+    for (key, probes) in EMULATOR_PROBES {
+        for rel in *probes {
+            let full = Path::new(root).join(rel);
+            if full.is_file() {
+                found.insert((*key).into(), json!(full.to_string_lossy().to_string()));
+                break;
+            }
+        }
+    }
+    Value::Object(found)
+}
+
+/// 列出 RetroArch 的 libretro 核心
+pub fn list_cores(emulators: &Value) -> Vec<String> {
+    let Some(ra) = emulators.get("retroarch").and_then(|v| v.as_str()) else { return Vec::new(); };
+    let Some(dir) = Path::new(ra).parent() else { return Vec::new(); };
+    let core_dir = dir.join("cores");
+    let Ok(entries) = std::fs::read_dir(core_dir) else { return Vec::new(); };
+    let mut out: Vec<String> = entries.flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .filter(|p| p.to_string_lossy().to_lowercase().ends_with("_libretro.dll"))
+        .map(|p| p.to_string_lossy().to_string())
+        .collect();
+    out.sort();
+    out
+}
+
 fn get_platform<'a>(platforms: &'a [Value], key: &str) -> Option<&'a Value> {
     let kl = key.to_lowercase();
     platforms.iter().find(|p| {
