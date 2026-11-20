@@ -1,26 +1,17 @@
 {
-  "version": "1.19.2",
-  "date": "2026-11-15",
+  "version": "1.20.10",
+  "date": "2026-11-21",
   "notes": [
-    "修复：打包版一直提示「试用已结束、请激活」，即使输入过激活码也没用——原因是 Electron 内置的加密库验不了 Ed25519 签名，已改成纯 JS 验签，旧激活码继续有效",
-    "修复：启动时可能把已保存的激活码覆盖成空字符串，导致下次又要重新输入；已在读回激活码时一并保留原文",
-    "首页背景继续显示当前推荐游戏的海报"
+    "修复：联网补封面彻底打通——libretro 图库索引改走 GitHub 子树接口 + 加速代理下载，FC/街机/GBA 等 ROM 能补到精确封面（实测 240 秒新增 132 张，覆盖率 33%→55%）",
+    "新增：中文游戏名自动映射英文（重装机兵→Metal Max 等 44 组），汉化/魔改的 ROM 名也能找到封面",
+    "新增：补封面进度条 + 结果反馈，能看清补了多少张、还剩多少",
+    "新增：模拟器自动探测 12 类、本机 Steam/GOG/EA/战网/育碧安装扫描、金手指延迟写入、官方目录联网刷新",
+    "修复：更新下载进度显示、分卷下载自动合并、启动后自动补封面与元数据"
   ],
-  "url": "",
-  "size": 153087144,
+  "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.10/dianyou-1.20.10-win64.zip",
+  "size": 91062830,
   "page": "https://gitee.com/one1eno/dianyou/releases",
-  "name": "dianyou-1.19.2-win64.zip",
-  "sha256": "fbb8cb896260f2b735b47ab00693f55ff99ffc1a2f1d7427a8ede7bc8164e39e",
-  "parts": [
-    {
-      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.2/dianyou-1.19.2-win64.zip.part1",
-      "size": 94371840,
-      "sha256": "032d5332ecf5c8cda3095519f1d626d276046c2eaed4cddcb8975fe192ea7abd"
-    },
-    {
-      "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.19.2/dianyou-1.19.2-win64.zip.part2",
-      "size": 58715304,
-      "sha256": "50d30d176a7abe8d9462f9e3a24b130f8e628e1062e6b7d951394721e1768f03"
-    }
-  ]
+  "name": "dianyou-1.20.10-win64.zip",
+  "sha256": "59537b36613f33b9a467b2bc205ac06aba47e7af6ff934afe0b9f2d6edb1b585",
+  "parts": []
 }
