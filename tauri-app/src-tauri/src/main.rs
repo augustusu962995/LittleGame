@@ -22,6 +22,10 @@ mod covers_lib;
 // 最近一次启动的游戏 id：金手指面板要按它重建启动计划，找出 RetroArch 的 cheats 目录
 static LAST_GAME: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
+/// 待写入的金手指：保存时先挂起，等模拟器退出后再落盘（对齐 Electron pendingCheat）。
+/// RetroArch 退出时会把内存状态写回 cht，立即写会被覆盖。
+static PENDING_CHEAT: std::sync::Mutex<Option<serde_json::Value>> = std::sync::Mutex::new(None);
+
 pub(crate) fn last_game_id() -> String {
     LAST_GAME.lock().map(|g| g.clone()).unwrap_or_default()
 }
@@ -666,9 +670,16 @@ fn cheats_restart(app: tauri::AppHandle) -> Value {
     if id.is_empty() { return json!({ "ok": false, "error": "没有正在运行的游戏" }); }
     if gamehost::host_state().get("active").and_then(|v| v.as_bool()).unwrap_or(false) {
         gamehost::host_back(&app);
+        // 等模拟器真正退出再写金手指，否则 RetroArch 退出时会覆盖我们的修改。
+        // 简单轮询等待（最多 5 秒），与 Electron waitPidGone 对齐。
+        for _ in 0..40 {
+            if !gamehost::host_state().get("active").and_then(|v| v.as_bool()).unwrap_or(false) { break; }
+            std::thread::sleep(std::time::Duration::from_millis(120));
+        }
     }
+    let target = extras::flush_pending_cheat();
     let _ = app.emit("game-relaunch", json!({ "id": id }));
-    json!({ "ok": true })
+    json!({ "ok": true, "target": target })
 }
 
 #[tauri::command]

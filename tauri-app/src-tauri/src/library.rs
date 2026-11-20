@@ -323,6 +323,25 @@ pub fn metadata_save(app: &tauri::AppHandle, id: &str, patch: &Value) -> Value {
     json!({ "ok": true })
 }
 
+/// 在系统文件管理器中打开任意目录
+pub fn open_path_native(path: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        let verb: Vec<u16> = std::ffi::OsStr::new("open").encode_wide().chain(std::iter::once(0)).collect();
+        let file: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+        unsafe {
+            ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), file.as_ptr(),
+                std::ptr::null(), std::ptr::null(), 1) as isize > 32
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        std::process::Command::new("xdg-open").arg(path).status().map(|s| s.success()).unwrap_or(false)
+    }
+}
+
 pub fn app_open_path(app: &tauri::AppHandle, which: &str) -> Value {
     let dir = data_dir(app);
     let settings = read_json(&dir.join("settings.json"), json!({}));

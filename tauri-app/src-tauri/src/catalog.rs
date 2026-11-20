@@ -302,8 +302,114 @@ pub fn catalog_toggle(app: &tauri::AppHandle, enabled: bool) -> Value {
     st
 }
 
+/// Steam 官方商店目录接口（无需登录/Key），对齐 Electron SEARCH_URLS + FEATURED_URL
+const SEARCH_URLS: &[(&str, &str)] = &[
+    ("热门", "https://store.steampowered.com/search/results/?query&start=0&count=100&json=1&filter=topsellers&cc=cn&l=schinese"),
+    ("新品", "https://store.steampowered.com/search/results/?query&start=0&count=100&json=1&filter=popularnew&cc=cn&l=schinese"),
+    ("特惠", "https://store.steampowered.com/search/results/?query&start=0&count=100&json=1&filter=specials&cc=cn&l=schinese"),
+    ("免费开玩", "https://store.steampowered.com/search/results/?query&start=0&count=100&json=1&maxprice=free&cc=cn&l=schinese"),
+    ("即将推出", "https://store.steampowered.com/search/results/?query&start=0&count=100&json=1&filter=popularcomingsoon&cc=cn&l=schinese"),
+    ("新品推荐", "https://store.steampowered.com/search/results/?query&start=100&count=100&json=1&filter=popularnew&cc=cn&l=schinese"),
+    ("热门更多", "https://store.steampowered.com/search/results/?query&start=100&count=100&json=1&filter=topsellers&cc=cn&l=schinese"),
+];
+const FEATURED_URL: &str = "https://store.steampowered.com/api/featuredcategories?cc=cn&l=schinese";
+
+fn catalog_http_json(url: &str, timeout_secs: u64) -> Option<Value> {
+    let client = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(timeout_secs))
+        .user_agent("Mozilla/5.0 LittleGame/1.20")
+        .build().ok()?;
+    let resp = client.get(url).send().ok()?;
+    if !resp.status().is_success() { return None; }
+    serde_json::from_slice(&resp.bytes().ok()?).ok()
+}
+
+fn is_non_game(title: &str) -> bool {
+    let low = title.to_lowercase();
+    ["demo", "playtest", "soundtrack", "sdk", "benchmark", "obs studio", "software",
+     "原声带", "试玩版", "测试版"].iter().any(|w| low.contains(w))
+}
+
+/// 联网拉取官方目录，写回 catalog.json。失败时保留旧数据不破坏。
+fn refresh_catalog_online(dir: &Path) -> Option<usize> {
+    let mut map: std::collections::HashMap<String, (String, String)> = std::collections::HashMap::new();
+    let mut jobs: Vec<(String, String, bool)> = SEARCH_URLS.iter()
+        .map(|(g, u)| (g.to_string(), u.to_string(), false)).collect();
+    jobs.push(("精选".into(), FEATURED_URL.into(), true));
+    let client_ok = catalog_http_json(SEARCH_URLS[0].1, 12).is_some();
+    if !client_ok { return None; } // Steam 接口不可用，调用方保留旧数据
+
+    for (group, url, featured) in jobs {
+        let Some(data) = catalog_http_json(&url, 12) else { continue; };
+        let mut lists: Vec<(String, Vec<Value>)> = Vec::new();
+        if featured {
+            for k in ["top_sellers", "new_releases", "specials", "coming_soon"] {
+                let items = data.get(k).and_then(|v| v.get("items")).and_then(|v| v.as_array())
+                    .cloned().unwrap_or_default();
+                lists.push((group.clone(), items));
+            }
+        } else {
+            let items = data.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+            lists.push((group.clone(), items));
+        }
+        for (grp, items) in lists {
+            for it in items {
+                let appid = it.get("id").and_then(|v| v.as_str())
+                    .or_else(|| it.get("appid").and_then(|v| v.as_str()))
+                    .map(|s| s.to_string())
+                    .or_else(|| it.get("id").and_then(|v| v.as_u64()).map(|n| n.to_string()))
+                    .unwrap_or_default();
+                let title = it.get("name").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                if appid.is_empty() || title.is_empty() || !appid.chars().all(|c| c.is_ascii_digit()) { continue; }
+                if is_non_game(&title) { continue; }
+                map.entry(appid.clone()).or_insert((title, grp.clone()));
+            }
+        }
+    }
+    if map.is_empty() { return None; }
+
+    let previous = load(dir);
+    let old_covers: std::collections::HashMap<String, String> = [previous.get("steam"), previous.get("switch")]
+        .into_iter()
+        .filter_map(|v| v.and_then(|x| x.as_array()))
+        .flat_map(|a| a.iter())
+        .filter_map(|x| {
+            let key = x.get("appid").and_then(|v| v.as_str()).or_else(|| x.get("title").and_then(|v| v.as_str()))?.to_string();
+            let cover = x.get("cover").and_then(|v| v.as_str())?.to_string();
+            Some((key, cover))
+        }).collect();
+
+    let mut steam: Vec<Value> = map.into_iter()
+        .map(|(appid, (title, group))| {
+            let cover = old_covers.get(&appid).cloned().unwrap_or_default();
+            json!({ "appid": appid, "title": title, "group": group, "cover": cover })
+        }).collect();
+    steam.truncate(260);
+    if steam.is_empty() { return None; }
+
+    // 保留现有 switch 数据（Rust 未硬编码 SWITCH_TITLES）
+    let switch = previous.get("switch").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let data = json!({
+        "version": 1,
+        "fetchedAt": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64,
+        "offline": false,
+        "steam": steam,
+        "switch": switch
+    });
+    let dest = dir.join("catalog.json");
+    let tmp = dir.join("catalog.json.tmp");
+    let _ = fs::write(&tmp, serde_json::to_string(&data).unwrap_or_default());
+    let _ = fs::rename(&tmp, &dest);
+    Some(steam.len())
+}
+
 pub fn catalog_refresh(app: &tauri::AppHandle) -> Value {
     let dir = crate::data_dir(app);
+    let _ = app.emit(
+        "catalog-progress",
+        json!({ "phase": "fetch", "message": "正在联网读取 Steam 官方目录…" }),
+    );
+    let online_count = refresh_catalog_online(&dir);
     let _ = app.emit(
         "catalog-progress",
         json!({ "phase": "covers", "message": "正在核对官方封面…" }),
@@ -316,15 +422,20 @@ pub fn catalog_refresh(app: &tauri::AppHandle) -> Value {
         .unwrap_or(true);
     let total = sync(&dir, enabled);
     emit_library(app, &dir);
+    let done_msg = match online_count {
+        Some(n) => format!("官方目录已更新：{} 款游戏", n),
+        None => "Steam 接口不可用，已保留现有目录".to_string(),
+    };
     let _ = app.emit(
         "catalog-progress",
-        json!({ "phase": "done", "message": "目录已核对完成" }),
+        json!({ "phase": "done", "message": done_msg }),
     );
     let mut st = status(&dir, enabled);
     if let Some(o) = st.as_object_mut() {
         o.insert("ok".into(), json!(true));
         o.insert("added".into(), json!(added));
         o.insert("libraryTotal".into(), json!(total));
+        o.insert("onlineUpdated".into(), json!(online_count));
     }
     st
 }
