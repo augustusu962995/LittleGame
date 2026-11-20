@@ -2947,9 +2947,17 @@ function bindUi() {
   });
 
   $('coverBtn').addEventListener('click', async () => {
-    $('coverHint').textContent = '正在补封面…（网络慢时请耐心等）';
+    // 进度与结果由 covers.onProgress 统一更新到 #coverProgress（含进度条 + 结果反馈）。
+    // 这里只做启动提示，不再改 coverHint 的静态说明文案。
+    const box = $('coverProgress');
+    if (box) {
+      box.hidden = false;
+      const label = $('coverProgLabel'), count = $('coverProgCount'), bar = $('coverProgBar');
+      if (label) label.textContent = '正在准备补齐封面…';
+      if (count) count.textContent = '0/0';
+      if (bar) bar.style.width = '0%';
+    }
     await api.covers.fetch();
-    toast('已开始补封面', 'ok');
   });
 
   $('perfGrid').addEventListener('click', (e) => {
@@ -3765,14 +3773,40 @@ async function boot() {
 
   api.covers.onProgress((p) => {
     const el = $('coverStatus');
+    const box = $('coverProgress');
+    const bar = $('coverProgBar');
+    const label = $('coverProgLabel');
+    const count = $('coverProgCount');
     if (p.running) {
-      el.hidden = false;
-      el.textContent = `封面补齐 ${p.done || 0}/${p.total || 0}`;
-    } else {
-      if (typeof p.remaining === 'number' && p.remaining > 0) {
-        setStatus(`封面已补，还剩 ${p.remaining} 张待补（设置里可继续）`);
+      const done = p.done || 0, total = p.total || 0;
+      if (el) { el.hidden = false; el.textContent = `封面补齐 ${done}/${total}`; }
+      if (box) {
+        box.hidden = false;
+        if (label) label.textContent = '正在联网补齐封面…（找不到图的会跳过）';
+        if (count) count.textContent = `${done}/${total}`;
+        if (bar) bar.style.width = total > 0 ? `${Math.round(done / total * 100)}%` : '0%';
       }
-      setTimeout(() => { el.hidden = true; }, 2400);
+    } else {
+      // 结束：给出明确结果。Tauri 发 added/total，Electron 发 remaining。
+      const added = typeof p.added === 'number' ? p.added : null;
+      const total = p.total || 0;
+      let msg;
+      if (added !== null) {
+        msg = added > 0
+          ? `封面补齐完成：新补 ${added} 张（共尝试 ${total} 张）`
+          : (total > 0 ? `本次没补到新封面（已尝试 ${total} 张，这些游戏商店里可能没有图）` : '没有需要补封面的游戏');
+      } else if (typeof p.remaining === 'number') {
+        msg = p.remaining > 0 ? `封面已补，还剩 ${p.remaining} 张待补（可再次点击继续）` : '封面已全部补齐';
+      } else {
+        msg = '封面补齐已结束';
+      }
+      if (label) label.textContent = msg;
+      if (bar && added !== null && total > 0) bar.style.width = '100%';
+      if (count) count.textContent = added !== null ? `+${added}` : '';
+      if (el) el.textContent = msg;
+      setStatus(msg);
+      toast(msg, added !== null && added > 0 ? 'ok' : '');
+      setTimeout(() => { if (box) box.hidden = true; if (el) el.hidden = true; }, 6000);
     }
   });
 
