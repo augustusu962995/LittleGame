@@ -2445,14 +2445,16 @@ function syncTabs() {
   });
 }
 
-function switchView(view, platform = 'all') {
+function switchView(view, platform = 'all', focusSelector) {
   state.view = view;
   state.platform = platform;
   state.focusedId = null;
   state.focusEl = null;
-  state.pendingFocus = view === 'home' ? '.hg-play'
+  // 手柄/鼠标点分类按钮切视图时，焦点应落回重建后的那个按钮本体，
+  // 而不是跳到内容区卡片——否则下一次按方向键会从卡片位置起算，跳回顶部标签行。
+  state.pendingFocus = focusSelector || (view === 'home' ? '.hg-play'
     : view === 'platforms' ? '.pf-card'
-      : (state.libraryLayout === 'grid' ? '.card' : '.hall-actions .btn');
+      : (state.libraryLayout === 'grid' ? '.card' : '.hall-actions .btn'));
   state.scrollToFocus = false;
   const stage = $('stage');
   if (stage) stage.scrollTop = 0;
@@ -2580,9 +2582,12 @@ function bindUi() {
     if (btn.dataset.act === 'openSources') { openSettings('sources'); sfx.click(); return; }
     if (btn.dataset.act === 'syncSources') { syncSources(); sfx.click(); return; }
     if (btn.dataset.act === 'rescan') { doScan(); sfx.click(); return; }
-    if (btn.dataset.view) { switchView(btn.dataset.view, 'all'); return; }
+    if (btn.dataset.view) {
+      switchView(btn.dataset.view, 'all', `.pb-item[data-view="${btn.dataset.view}"]`);
+      return;
+    }
     const key = btn.dataset.platform;
-    switchView(key === 'all' ? 'all' : 'platform', key);
+    switchView(key === 'all' ? 'all' : 'platform', key, `.pb-item[data-platform="${key}"]`);
   });
 
   // 顶部「快捷 / 其他」浮层菜单
@@ -2639,11 +2644,8 @@ function bindUi() {
       const hovered = state.games.find((x) => x.id === card.dataset.id);
       if (hovered) applyShelfBackdrop(hovered);
     }
-    if (card && card.dataset.id !== state.focusedId) {
-      setFocus(card.dataset.id, { silent: true });
-      state.focusEl = card;
-      document.querySelectorAll('.is-focus').forEach((n) => n.classList.remove('is-focus'));
-    }
+    // 不在这里抢手柄焦点：鼠标悬停只换主视觉背景，
+    // 焦点始终由手柄/方向键的 focusEl 管理（见 2672/2738 的同类修复）。
   });
 
   $('btnReshuffle').addEventListener('click', reshuffleRecommend);
@@ -2664,13 +2666,13 @@ function bindUi() {
     openDetail(id);
   });
 
-  // 网格悬停
+  // 网格悬停：只更新主视觉背景，不抢手柄焦点。
+  // 旧版在这里把 state.focusEl 设成卡片并清掉 .is-focus，导致鼠标点分类后
+  // 手柄焦点被悬停抢走、方向键从卡片位置起算跳回顶部标签行。
   $('grid').addEventListener('mouseover', (e) => {
     const card = e.target.closest('.card');
     if (card && card.dataset.id !== state.focusedId) {
-      setFocus(card.dataset.id, { silent: true });
-      state.focusEl = card;
-      document.querySelectorAll('.is-focus').forEach((n) => n.classList.remove('is-focus'));
+      applyShelfBackdrop(state.games.find((x) => x.id === card.dataset.id) || {});
     }
   });
 
@@ -2733,9 +2735,7 @@ function bindUi() {
   $('hallRow').addEventListener('mouseover', (e) => {
     const card = e.target.closest('.card');
     if (card && card.dataset.id !== state.focusedId) {
-      setFocus(card.dataset.id, { silent: true });
-      state.focusEl = card;
-      document.querySelectorAll('.is-focus').forEach((n) => n.classList.remove('is-focus'));
+      applyShelfBackdrop(state.games.find((x) => x.id === card.dataset.id) || {});
     }
   });
 
