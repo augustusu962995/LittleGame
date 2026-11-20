@@ -16,6 +16,7 @@ mod extras;
 mod catalog;
 mod guard;
 mod stubs;
+mod scanner;
 
 // 最近一次启动的游戏 id：金手指面板要按它重建启动计划，找出 RetroArch 的 cheats 目录
 static LAST_GAME: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
@@ -230,6 +231,7 @@ fn library_scan(app: tauri::AppHandle) -> Value {
         }
     }
     let platforms = platforms_json(&app);
+    let platform_list: Vec<Value> = platforms.as_array().cloned().unwrap_or_default();
     let old_lib = read_json(&dir.join("library.json"), json!({ "games": [] }));
     // 保留旧游戏的可变状态（按 id）
     let mut old_map = std::collections::HashMap::new();
@@ -250,52 +252,55 @@ fn library_scan(app: tauri::AppHandle) -> Value {
         for pd in plats.flatten() {
             let pname = pd.file_name().to_string_lossy().to_string();
             if pname.starts_with('.') || !pd.path().is_dir() { continue; }
-            // 匹配平台 key（不区分大小写）与 exts
-            let plat = platforms.as_array().and_then(|arr| arr.iter().find(|p| {
-                p.get("key").and_then(|v| v.as_str()).map(|k| k.eq_ignore_ascii_case(&pname)).unwrap_or(false)
-            }));
+            // 匹配平台：支持目录别名（nes→FC / arcade→JIEJI / pc→windows …）
+            let key_resolved = match scanner::resolve_platform_key(&pname, &platform_list) {
+                Some(k) => k.to_string(),
+                None => continue,
+            };
+            let plat = platform_list.iter().find(|p| {
+                p.get("key").and_then(|v| v.as_str()) == Some(key_resolved.as_str())
+            });
             let plat = match plat { Some(p) => p, None => continue };
-            let key = plat.get("key").and_then(|v| v.as_str()).unwrap_or("");
+            let key = key_resolved.as_str();
             let exts: Vec<String> = plat.get("exts").and_then(|v| v.as_array())
                 .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_lowercase())).collect()).unwrap_or_default();
             let _ = app.emit("library-progress", json!({ "phase": "scan", "message": format!("正在扫描 {} …", pname) }));
 
-            let entries = match std::fs::read_dir(pd.path()) { Ok(x) => x, Err(_) => continue };
+            let plat_dir = pd.path();
+            let entries = match std::fs::read_dir(&plat_dir) { Ok(x) => x, Err(_) => continue };
             for ent in entries.flatten() {
                 let fname = ent.file_name().to_string_lossy().to_string();
-                if fname.starts_with('.') || fname.eq_ignore_ascii_case("desktop.ini") { continue; }
+                if scanner::should_skip_file(&fname) { continue; }
                 let full = ent.path();
-                let (target, title) = if full.is_file() {
+                let (target, title, art_dir) = if full.is_file() {
                     let ext = full.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
                     let ext = format!(".{}", ext);
                     if !exts.contains(&ext) { continue; }
                     let stem = full.file_stem().and_then(|s| s.to_str()).unwrap_or("");
-                    (full.to_string_lossy().to_string(), clean_title(stem))
+                    (full.to_string_lossy().to_string(), clean_title(stem), plat_dir.clone())
                 } else if full.is_dir() {
-                    // 目录：找入口文件
-                    let mut entry: Option<String> = None;
-                    if let Ok(children) = std::fs::read_dir(&full) {
-                        for c in children.flatten() {
-                            let cp = c.path();
-                            if !cp.is_file() { continue; }
-                            let ext = cp.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
-                            if exts.contains(&format!(".{}", ext)) { entry = Some(cp.to_string_lossy().to_string()); break; }
-                        }
+                    // 目录：递归解析入口（EBOOT.BIN / 主程序 / 镜像 / 子目录）
+                    match scanner::resolve_folder_entry(&full, plat, 0) {
+                        Some(e) => (e, clean_title(&fname), full.clone()),
+                        None => continue,
                     }
-                    match entry { Some(e) => (e, clean_title(&fname)), None => continue }
                 } else { continue };
 
                 let k = format!("{}|{}", key, target.to_lowercase());
                 if seen.contains(&k) { continue; }
                 seen.insert(k.clone());
                 let id = md5_14(&k);
+                let size = scanner::game_size(&target);
+                // 本地封面：优先游戏目录内，其次平台目录
+                let local_cover = scanner::find_art(&art_dir)
+                    .or_else(|| scanner::find_art(&plat_dir));
                 let mut g = json!({
                     "id": id, "title": title, "sortTitle": title, "platform": key,
-                    "path": target, "entry": Value::Null, "size": 0,
+                    "path": target, "entry": Value::Null, "size": size,
                     "added": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64,
                     "playtime": 0, "playCount": 0, "lastPlayed": 0,
                     "favorite": false, "hidden": false, "cover": Value::Null,
-                    "localCover": Value::Null, "source": root
+                    "localCover": local_cover.map(|v| json!(v)).unwrap_or(Value::Null), "source": root
                 });
                 // 合并旧状态
                 if let Some(old) = old_map.get(&id) {
@@ -688,22 +693,26 @@ fn import_info(app: tauri::AppHandle) -> Value { extras::import_info(&app) }
 fn emulators_refresh(app: tauri::AppHandle) -> Value {
     let dir = data_dir(&app);
     let s = read_json(&dir.join("settings.json"), json!({}));
-    let mut detected = serde_json::Map::new();
-    if let Some(map) = s.get("emulators").and_then(|v| v.as_object()) {
-        for (k, v) in map {
+    // 从 emulatorRoot 自动探测 12 类模拟器
+    let root = s.get("emulatorRoot").and_then(|v| v.as_str()).unwrap_or("");
+    let mut found = emulators::detect_emulators(root);
+    // 合并用户手动配置的路径（手动优先）
+    if let (Some(fmap), Some(cmap)) = (found.as_object_mut(), s.get("emulators").and_then(|v| v.as_object())) {
+        for (k, v) in cmap {
             if let Some(p) = v.as_str() {
-                if std::path::Path::new(p).is_file() {
-                    detected.insert(k.clone(), json!(p));
-                }
+                if std::path::Path::new(p).is_file() { fmap.insert(k.clone(), json!(p)); }
             }
         }
     }
+    let cores = emulators::list_cores(&found);
+    let labels = emulators::emulator_labels();
     let mut cur = s.clone();
     if let Some(o) = cur.as_object_mut() {
-        o.insert("detectedEmulators".into(), Value::Object(detected.clone()));
+        o.insert("detectedEmulators".into(), found.clone());
+        o.insert("availableCores".into(), json!(cores));
     }
     let _ = write_json(&dir.join("settings.json"), &cur);
-    json!({ "detected": detected, "cores": {}, "labels": {} })
+    json!({ "detected": found, "cores": cores, "labels": labels })
 }
 
 // 还未在 Rust 侧实现的：明确报错，不做「假成功」

@@ -110,8 +110,14 @@ fn downloads_dir() -> PathBuf {
 }
 
 fn emit_progress(app: &AppHandle, phase: &str, pct: f64, message: &str) {
+    emit_progress_bytes(app, phase, pct, message, 0, 0);
+}
+
+/// 带字节数的进度事件：渲染层读 received/total 显示 "x / y MB"
+fn emit_progress_bytes(app: &AppHandle, phase: &str, pct: f64, message: &str, received: u64, total: u64) {
     let _ = app.emit("update-progress", json!({
-        "phase": phase, "percent": pct, "message": message
+        "phase": phase, "percent": pct, "message": message,
+        "received": received, "total": total
     }));
 }
 
@@ -156,9 +162,12 @@ pub fn download(app: AppHandle, parts: Vec<Value>, name: &str) -> Value {
         use std::io::Read;
         let mut hasher = sha2::Sha256::new();
         let mut resp = resp;
+        let part_total = resp.content_length().unwrap_or(0);
         match std::fs::File::create(&dest) {
             Ok(mut f) => {
                 let mut buf = [0u8; 65536];
+                let mut received: u64 = 0;
+                let mut last_emit = 0u64;
                 loop {
                     match resp.read(&mut buf) {
                         Ok(0) => break,
@@ -166,6 +175,16 @@ pub fn download(app: AppHandle, parts: Vec<Value>, name: &str) -> Value {
                             hasher.update(&buf[..n]);
                             if f.write_all(&buf[..n]).is_err() {
                                 return json!({"ok":false,"error":"写入文件失败"});
+                            }
+                            received += n as u64;
+                            // 每 512KB 推一次进度，避免事件洪水
+                            if received.saturating_sub(last_emit) >= 512 * 1024 {
+                                last_emit = received;
+                                let pct = if part_total > 0 {
+                                    ((i as f64 + received as f64 / part_total as f64) / total as f64) * 100.0
+                                } else { ((i as f64) / total as f64) * 100.0 };
+                                emit_progress_bytes(&app, "download", pct,
+                                    &format!("正在下载第 {}/{} 个分卷…", i + 1, total), received, part_total);
                             }
                         }
                         Err(e) => return json!({"ok":false,"error":format!("下载中断：{}",e)}),

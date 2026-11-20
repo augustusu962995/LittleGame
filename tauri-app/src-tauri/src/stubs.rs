@@ -696,6 +696,11 @@ pub fn metadata_refresh(app: &tauri::AppHandle, opts: &Value) -> Value {
     let mut lib = read_json(&lpath, json!({ "games": [] }));
     let id = opts.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let limit = opts.get("limit").and_then(|v| v.as_u64()).unwrap_or(20) as usize;
+    // 手动触发（带 id）永远执行；批量时尊重 metadataAuto 开关
+    let settings = read_json(&dir.join("settings.json"), json!({}));
+    if id.is_empty() && settings.get("metadataAuto").and_then(|v| v.as_bool()) == Some(false) {
+        return json!({ "ok": true, "done": 0, "total": 0, "skipped": "metadataAuto disabled" });
+    }
 
     let mut targets: Vec<(usize, Value)> = Vec::new();
     if !id.is_empty() {
@@ -719,6 +724,10 @@ pub fn metadata_refresh(app: &tauri::AppHandle, opts: &Value) -> Value {
                         let fresh = c.get("updatedAt").and_then(|v| v.as_u64())
                             .map(|ts| now_ms().saturating_sub(ts) < 30 * 24 * 3600 * 1000).unwrap_or(false);
                         if fresh && c.get("metadata").is_some() { continue; }
+                        // 失败缓存：7 天内失败过的不重复请求（对齐 Electron）
+                        if let Some(failed) = c.get("failedAt").and_then(|v| v.as_u64()) {
+                            if now_ms().saturating_sub(failed) < 7 * 24 * 3600 * 1000 { continue; }
+                        }
                     }
                 }
                 targets.push((i, g.clone()));
@@ -731,6 +740,7 @@ pub fn metadata_refresh(app: &tauri::AppHandle, opts: &Value) -> Value {
         .user_agent("LittleGame/1.9 (+local library indexer)")
         .build() { Ok(c) => c, Err(e) => return json!({ "ok": false, "error": e.to_string() }) };
 
+    let target_total = targets.len();
     let mut done = 0;
     for (idx, g) in targets {
         let gid = g.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -809,6 +819,15 @@ pub fn metadata_refresh(app: &tauri::AppHandle, opts: &Value) -> Value {
                 }
             }
             let _ = app.emit("metadata-updated", json!({ "id": gid, "metadata": meta }));
+            // 元数据抓取常顺带拿到官方封面，立刻推给界面（对齐 Electron）
+            if let Some(ref c) = cover {
+                let decorated = crate::library::decorate(&dir,
+                    lib.get("games").and_then(|v| v.as_array())
+                        .and_then(|a| a.iter().find(|x| x.get("id").and_then(|v| v.as_str()) == Some(&gid)))
+                        .unwrap_or(&Value::Null));
+                let cover_url = decorated.get("coverUrl").cloned().unwrap_or(Value::Null);
+                let _ = app.emit("game-cover", json!({ "id": gid, "cover": c, "coverUrl": cover_url }));
+            }
             done += 1;
         } else {
             let cp = meta_cache_path(&dir, &gid);
@@ -825,7 +844,7 @@ pub fn metadata_refresh(app: &tauri::AppHandle, opts: &Value) -> Value {
         json!({ "ok": true, "metadata": g.and_then(|x| x.get("metadata")).cloned().unwrap_or(Value::Null),
                 "coverUrl": cover_url })
     } else {
-        json!({ "ok": true, "done": done, "total": targets_len(&opts, &lib) })
+        json!({ "ok": true, "done": done, "total": target_total })
     }
 }
 
