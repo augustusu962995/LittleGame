@@ -17,6 +17,7 @@ mod catalog;
 mod guard;
 mod stubs;
 mod scanner;
+mod covers_lib;
 
 // 最近一次启动的游戏 id：金手指面板要按它重建启动计划，找出 RetroArch 的 cheats 目录
 static LAST_GAME: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
