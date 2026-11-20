@@ -1217,12 +1217,14 @@ function getFocusables() {
   });
 }
 
-function focusEl(el) {
+function focusEl(el, instant) {
   if (!el || !document.contains(el)) return;
   document.querySelectorAll('.is-focus').forEach((n) => n.classList.remove('is-focus'));
   state.focusEl = el;
   el.classList.add('is-focus');
-  el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  // 手柄/方向键连续移动时用即时滚动：smooth 会排队拖尾，跟不上快速连按。
+  // 鼠标点击/弹窗等场景仍保留平滑滚动。
+  el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: instant ? 'auto' : 'smooth' });
   if (el.classList.contains('card')) {
     setFocus(el.dataset.id, { silent: true });
     const g = state.games.find((x) => x.id === el.dataset.id);
@@ -1259,7 +1261,7 @@ function moveSpatial(dir) {
     const score = primary + secondary * 2.4;
     if (score < bestScore) { bestScore = score; best = el; }
   }
-  if (best) { focusEl(best); sfx.move(); }
+  if (best) { focusEl(best, true); sfx.move(); }
 }
 
 /**
