@@ -967,6 +967,31 @@ fn main() {
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.show();
             }
+            // 启动后台增强链（对齐 Electron）：延迟执行、不阻塞界面。
+            // 空库先扫描；否则后台补封面/元数据/官方目录。全部用 clone 的 handle，
+            // 在独立线程里跑，命令内部各自有去重/缓存/限流。
+            {
+                let h = app.handle().clone();
+                let d = data.clone();
+                std::thread::spawn(move || {
+                    let lib = read_json(&d.join("library.json"), json!({ "games": [] }));
+                    let game_count = lib.get("games").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0);
+                    if game_count == 0 {
+                        std::thread::sleep(std::time::Duration::from_millis(900));
+                        let _ = library_scan(h.clone());
+                    } else {
+                        // 本机平台游戏并入（零网络，Steam/商店目录）
+                        std::thread::sleep(std::time::Duration::from_millis(900));
+                        let _ = sources_sync(h.clone());
+                        // 后台补封面
+                        std::thread::sleep(std::time::Duration::from_millis(1700));
+                        let _ = covers_fetch(h.clone());
+                        // 后台补元数据
+                        std::thread::sleep(std::time::Duration::from_millis(1600));
+                        let _ = metadata_refresh(h.clone(), Some(json!({ "limit": 12 })));
+                    }
+                });
+            }
             // 防调试自检（release 生效）
             guard::start(app.handle().clone());
             Ok(())

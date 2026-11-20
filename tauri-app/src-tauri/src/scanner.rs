@@ -98,7 +98,7 @@ pub fn find_art(dir: &Path) -> Option<String> {
 }
 
 /// Windows 目录：按名字/体积挑真正的主程序（不取第一个 exe）
-fn detect_main_exe(dir: &Path) -> Option<String> {
+pub fn detect_main_exe(dir: &Path) -> Option<String> {
     let entries = fs::read_dir(dir).ok()?;
     let mut best: Option<(String, u64, u32)> = None; // path, size, score
     for e in entries.flatten() {
