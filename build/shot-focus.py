@@ -47,23 +47,22 @@ def main():
               document.querySelector('.tab[data-view="all"]').click();
               await new Promise(r=>setTimeout(r,1500));
               // 直接把聚焦放到第 3 张有封面的卡片上，看聚焦效果
-              const cards=Array.from(document.querySelectorAll('.card'));
-              const visible=cards.filter(c=>c.offsetParent!==null&&c.getBoundingClientRect().width>10);
-              const target=visible.find(c=>{const i=c.querySelector('img');return i&&(i.src||'').indexOf('data:image')===0})||visible[2];
-              if(target){
-                document.querySelectorAll('.is-focus').forEach(n=>n.classList.remove('is-focus'));
-                target.classList.add('is-focus');
-                target.scrollIntoView({block:'center'});
-              }
-              await new Promise(r=>setTimeout(r,600));
+              window.__focusLog=[];
+              new MutationObserver(muts=>{for(const m of muts){if(m.attributeName==='class'){
+                const had=m.oldValue&&m.oldValue.includes('is-focus');
+                const has=m.target.className&&m.target.className.includes('is-focus');
+                if(has!==had) window.__focusLog.push((has?'ADD ':'DEL ')+m.target.className.replace(/\s+/g,' ').slice(0,30));
+              }}}).observe(document,{attributes:true,attributeFilter:['class'],subtree:true});
+              const before=document.querySelector('.pb-item[data-platform="all"]');
+              const beforeInfo={exists:!!before,html:before?before.outerHTML.slice(0,200):null};
+              before&&before.click();
+              await new Promise(r=>setTimeout(r,400));
+              const after=document.querySelector('.pb-item[data-platform="all"]');
               const f=document.querySelector('.is-focus');
-              const cov=f&&f.querySelector('.card-cover');
-              const cs=cov?getComputedStyle(cov):null;
-              return {hasFocus:!!f, tag:f&&f.tagName, cls:f&&f.className,
-                      name:(document.querySelector('.card.is-focus .card-name')||{}).textContent||'',
-                      boxShadow:cs&&cs.boxShadow, transform:cs&&cs.transform,
-                      outline:cs&&cs.outline, filter:cs&&cs.filter,
-                      rect:cov&&{x:cov.getBoundingClientRect().x,y:cov.getBoundingClientRect().y,w:cov.getBoundingClientRect().width,h:cov.getBoundingClientRect().height}};
+              return {beforeInfo, afterExists:!!after,
+                      afterHtml:after?after.outerHTML.slice(0,200):null,
+                      hasFocus:!!f, cls:f&&f.className,
+                      allFocus:[...document.querySelectorAll('.is-focus')].map(n=>n.className),log:window.__focusLog.slice(0,20)};
             })()"""
             r = ws.call('Runtime.evaluate', {'expression': expr, 'awaitPromise': True, 'returnByValue': True}, 60)
             print('聚焦状态:', json.dumps(r.get('result', {}).get('result', {}).get('value'), ensure_ascii=False), flush=True)
@@ -71,7 +70,7 @@ def main():
             shot = ws.call('Page.captureScreenshot', {'format': 'jpeg', 'quality': 85}, 120)
             data = shot.get('result', {}).get('data')
             if data:
-                out = os.path.join(SHOT_DIR, 'focus-preview.jpg')
+                out = os.path.join(SHOT_DIR, 'focus-nav.jpg')
                 with open(out, 'wb') as f: f.write(base64.b64decode(data))
                 print('截图:', out, flush=True)
         finally:
