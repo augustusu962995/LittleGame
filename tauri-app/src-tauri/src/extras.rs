@@ -614,8 +614,86 @@ pub fn save_enables(p: &Path, enables: &Value) -> Value {
     }
 }
 
-pub fn cheats_save(_app: &tauri::AppHandle, file: &str, enables: &Value) -> Value {
-    save_enables(Path::new(file), enables)
+/// core 的 cht 子目录名：优先复用现成目录，否则按首字母大写建
+fn core_folder_name(root: &Path, core_path: &str) -> String {
+    let base = Path::new(core_path).file_stem().and_then(|s| s.to_str()).unwrap_or("")
+        .trim_end_matches("_libretro").to_string();
+    let want = norm(&base);
+    if let Ok(entries) = fs::read_dir(root) {
+        for e in entries.flatten() {
+            if e.path().is_dir() {
+                let name = e.file_name().to_string_lossy().to_string();
+                if norm(&name) == want { return name; }
+            }
+        }
+    }
+    if base.is_empty() { return "default".into(); }
+    let mut chars = base.chars();
+    match chars.next() {
+        Some(c) => c.to_uppercase().collect::<String>() + chars.as_str(),
+        None => "default".into(),
+    }
+}
+
+/// 金手指保存：挂起不立即写。重启游戏时等模拟器退出再落盘，避免被 RetroArch 覆盖。
+pub fn cheats_save(app: &tauri::AppHandle, file: &str, enables: &Value) -> Value {
+    let (ctx, root) = cheat_root_of(app);
+    if !ctx.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) { return ctx; }
+    let root = match root { Some(r) => r, None => return json!({ "ok": false, "error": "找不到金手指目录" }) };
+    // 只允许操作金手指目录内的 .cht
+    let p = Path::new(file);
+    if !p.starts_with(&root) || !p.extension().map(|x| x.eq_ignore_ascii_case("cht")).unwrap_or(false) {
+        return json!({ "ok": false, "error": "只允许修改金手指目录里的 .cht 文件" });
+    }
+    let plan = ctx.get("plan").cloned().unwrap_or(json!({}));
+    let core_path = plan.get("core").and_then(|v| v.as_str()).unwrap_or("");
+    let game = ctx.get("game").cloned().unwrap_or(json!({}));
+    let rom_base = game.get("path").and_then(|v| v.as_str())
+        .map(|s| Path::new(s).file_stem().and_then(|x| x.to_str()).unwrap_or("").to_string())
+        .unwrap_or_default();
+    let pending = json!({
+        "srcFile": p.to_string_lossy().to_string(),
+        "enables": enables,
+        "cheatRoot": root.to_string_lossy().to_string(),
+        "coreFolder": core_folder_name(&root, core_path),
+        "romBase": rom_base
+    });
+    if let Ok(mut g) = crate::PENDING_CHEAT.lock() { *g = Some(pending); }
+    json!({ "ok": true, "pending": true })
+}
+
+/// 重启游戏前调用：把挂起的金手指写到「核心目录/ROM名.cht」，原文件不动。
+pub fn flush_pending_cheat() -> Option<String> {
+    let pending = crate::PENDING_CHEAT.lock().ok()?.take()?;
+    let src = pending.get("srcFile").and_then(|v| v.as_str())?;
+    let enables = pending.get("enables")?;
+    let root = pending.get("cheatRoot").and_then(|v| v.as_str())?;
+    let core_folder = pending.get("coreFolder").and_then(|v| v.as_str()).unwrap_or("default");
+    let rom_base = pending.get("romBase").and_then(|v| v.as_str()).unwrap_or("");
+    if rom_base.is_empty() { return None; }
+    let text = fs::read_to_string(src).ok()?;
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let t = line.trim();
+        if let Some(rest) = t.strip_prefix("cheat") {
+            if let Some(idx_str) = rest.split('_').next() {
+                if let Ok(idx) = idx_str.parse::<usize>() {
+                    if t.contains("_enable") {
+                        if let Some(on) = enables.get(idx.to_string()).and_then(|v| v.as_bool()) {
+                            out.push(format!("cheat{}_enable = \"{}\"", idx, if on { "true" } else { "false" }));
+                            continue;
+                        }
+                    }
+                }
+            }
+        }
+        out.push(line.to_string());
+    }
+    let dir = Path::new(root).join(core_folder);
+    if fs::create_dir_all(&dir).is_err() { return None; }
+    let dst = dir.join(format!("{}.cht", rom_base));
+    if fs::write(&dst, out.join("\r\n")).is_err() { return None; }
+    Some(dst.to_string_lossy().to_string())
 }
 
 pub fn cheats_open_folder(app: &tauri::AppHandle) -> Value {
@@ -623,9 +701,9 @@ pub fn cheats_open_folder(app: &tauri::AppHandle) -> Value {
     if !ctx.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) { return ctx; }
     if let Some(r) = root {
         let _ = fs::create_dir_all(&r);
-        crate::library::app_open_path(app, "data"); // 兜底：至少打开数据目录
-        let _ = r;
-        return json!({ "ok": true });
+        // 直接打开金手指目录（不是数据目录）
+        crate::library::open_path_native(&r);
+        return json!({ "ok": true, "path": r.to_string_lossy().to_string() });
     }
     json!({ "ok": false, "error": "找不到金手指目录" })
 }
