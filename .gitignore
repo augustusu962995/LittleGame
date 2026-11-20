@@ -54,3 +54,4 @@ desktop.ini
 # 开发期截图与临时产物
 build/shots/
 build/_*.js
+build/site-deploy/
