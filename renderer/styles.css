@@ -584,6 +584,16 @@ img.brand-mark { border-radius: 9px; object-fit: cover; }
   color: var(--text); border: 1px solid var(--line-strong);
   background: rgba(255, 255, 255, 0.06);
 }
+/* 输入源模式：手柄操作时隐藏系统指针并强化焦点框（Steam 大屏手感） */
+body.input-pad { cursor: none; }
+body.input-pad * { cursor: none !important; }
+body.input-pad .is-focus {
+  outline: 2px solid var(--accent, #66c0f4);
+  outline-offset: 3px;
+  box-shadow: 0 0 22px rgba(102, 192, 244, 0.35);
+}
+body.input-mouse .is-focus { outline: none; }
+#padHints[data-ctx="game"] { opacity: 0.9; }
 
 /* ============================ 浮层通用 ============================ */
 .overlay {
