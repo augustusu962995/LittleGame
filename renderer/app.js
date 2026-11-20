@@ -364,6 +364,31 @@ const sfx = {
   launch: () => { tone(523, 0.14, 'triangle', 0.085); tone(659, 0.14, 'sine', 0.06, 0.075); tone(784, 0.2, 'sine', 0.05, 0.15); }
 };
 
+/* -------------------------------------------------- 手柄震动（Steam 大屏手感） */
+// Web Gamepad Haptics：支持 dual-rumble 的手柄（Xbox / 部分 PS4 / Switch Pro）会震动，
+// 不支持的浏览器/手柄静默跳过，绝不影响导航。强度随 state.settings.rumbleEnabled 控制。
+function rumble(kind) {
+  if (state.settings && state.settings.rumbleEnabled === false) return;
+  const pad = state.activePad;
+  if (!pad || !pad.vibrationActuator || !pad.vibrationActuator.playEffect) return;
+  const presets = {
+    move:   { duration: 25,  weakMagnitude: 0.10, strongMagnitude: 0.00 },
+    click:  { duration: 60,  weakMagnitude: 0.35, strongMagnitude: 0.15 },
+    launch: { duration: 180, weakMagnitude: 0.55, strongMagnitude: 0.40 },
+    favorite:{ duration: 90, weakMagnitude: 0.25, strongMagnitude: 0.25 }
+  };
+  const p = presets[kind] || presets.click;
+  try { pad.vibrationActuator.playEffect('dual-rumble', p); } catch { /* 不支持则忽略 */ }
+}
+
+/** 输入源模式切换：手柄操作时隐藏鼠标指针，鼠标操作时恢复 */
+function setInputSource(src) {
+  if (state.inputSource === src) return;
+  state.inputSource = src;
+  document.body.classList.toggle('input-pad', src === 'pad');
+  document.body.classList.toggle('input-mouse', src === 'mouse');
+}
+
 /* ---------------------------------------------------------- 数据 */
 function visibleGames() {
   let list = state.games.slice();
@@ -1328,6 +1353,7 @@ function openDetail(id) {
   const overlay = $('detailOverlay');
   overlay.hidden = false;
   state.focusEl = null;
+  renderPadHints();
 
   const accent = (p && p.color) || '#e8c37a';
   const art = $('detailArt');
@@ -1499,6 +1525,7 @@ function closeDetail() {
   if ($('appidOverlay') && !$('appidOverlay').hidden) closeAppidDialog();
   $('detailOverlay').hidden = true;
   state.detailId = null;
+  renderPadHints();
 }
 
 async function toggleFavorite(id) {
@@ -1531,6 +1558,7 @@ async function launchGame(id) {
   overlay.hidden = false;
   overlay.classList.remove('hide');
   sfx.launch();
+  rumble('launch');
 
   const res = await api.game.launch(id);
   if (!res.ok) {
@@ -2128,6 +2156,7 @@ function renderSettings() {
   if ($('optPadConfirm')) $('optPadConfirm').value = s.padConfirm === 'b' ? 'b' : 'a';
   if ($('padTestBox')) renderPadTest();
   if ($('optPadHome')) $('optPadHome').checked = s.padHomeExit !== false;
+  if ($('optRumble')) $('optRumble').checked = s.rumbleEnabled !== false;
   if ($('optHanhua')) $('optHanhua').checked = s.hanhua !== false;
   $('optGameHints').checked = s.gameHints !== false;
   $('aboutPaths').textContent = `数据目录：${state.info.dataDir || ''}`;
@@ -2272,12 +2301,14 @@ function openSettings(tab) {
   loadPerfStatus();
   setTimeout(() => focusEl(document.querySelector('.set-tab.is-active') || document.querySelector('.set-tab')), 120);
   sfx.click();
+  renderPadHints();
 }
 
 function closeSettings() {
   // 关设置时一定要退出按键测试，否则手柄导航会一直处于停用状态
   if (state.padTest) togglePadTest(false);
   $('settingsOverlay').hidden = true;
+  renderPadHints();
 }
 
 function hexToRgbTriplet(hex) {
@@ -2403,6 +2434,7 @@ function renderAll() {
     const el = document.querySelector(state.pendingFocus);
     if (el) { focusEl(el); state.pendingFocus = null; }
   }
+  renderPadHints();
 }
 
 function syncTabs() {
@@ -3005,6 +3037,14 @@ function bindUi() {
     state.gameHints = e.target.checked;
     saveSettings({ gameHints: e.target.checked });
   });
+  if ($('optRumble')) {
+    $('optRumble').addEventListener('change', (e) => {
+      state.settings.rumbleEnabled = e.target.checked;
+      saveSettings({ rumbleEnabled: e.target.checked });
+      if (e.target.checked) rumble('click');
+      toast(e.target.checked ? '手柄震动已开启' : '手柄震动已关闭', 'ok');
+    });
+  }
   if ($('optHanhua')) {
     $('optHanhua').addEventListener('change', (e) => {
       saveSettings({ hanhua: e.target.checked });
@@ -3262,20 +3302,42 @@ function renderPadTest() {
   }
 }
 
-/** 大屏底部手柄按键提示：按当前 ABXY 布局渲染，手柄优先 */
+/** 大屏底部手柄按键提示：按当前布局 + 当前页面上下文渲染（Steam 大屏式） */
 function renderPadHints() {
   const box = $('padHints');
   if (!box) return;
   const map = padMap();
   const btn = (letter, label) => `<span class="ph-item"><i class="ph-btn l-${escapeHtml(letter)}">${escapeHtml(letter)}</i>${label}</span>`;
   const shoulder = (t, label) => `<span class="ph-item"><i class="ph-key">${t}</i>${label}</span>`;
-  box.innerHTML =
-    shoulder('◀', '切换') +
-    btn(map.table.west, '收藏') +
-    btn(map.table.south, '确认/启动') +
-    btn(map.table.east, '返回') +
-    btn(map.table.north, '主页') +
-    shoulder('▶', '切换');
+
+  // 判断当前上下文：弹层 > 游戏中 > 设置页 > 普通浏览
+  const overlay = ['detailOverlay', 'settingsOverlay', 'appidOverlay', 'renameOverlay', 'bulkOverlay']
+    .find((id) => $(id) && !$(id).hidden);
+  let ctx = 'browse';
+  if (state.hosting) ctx = 'game';
+  else if (overlay === 'detailOverlay') ctx = 'detail';
+  else if (overlay === 'settingsOverlay') ctx = 'settings';
+  else if (overlay) ctx = 'dialog';
+
+  let body;
+  if (ctx === 'game') {
+    body = shoulder('LT+RT', '回主页') + shoulder('Back', '重开') + btn(map.table.cancel, '返回模拟器');
+  } else if (ctx === 'detail') {
+    body = btn(map.table.west, '收藏') + btn(map.table.south, '启动') +
+           btn(map.table.east, '返回') + btn(map.table.north, '主页') +
+           shoulder('◀▶', '切换标签');
+  } else if (ctx === 'settings') {
+    body = btn(map.table.south, '切换') + shoulder('◀▶', '改选项') +
+           btn(map.table.east, '返回') + btn(map.table.north, '主页');
+  } else if (ctx === 'dialog') {
+    body = btn(map.table.south, '确认') + btn(map.table.east, '取消') + btn(map.table.north, '主页');
+  } else {
+    body = shoulder('◀', '切换') + btn(map.table.west, '收藏') +
+           btn(map.table.south, '确认/启动') + btn(map.table.east, '返回') +
+           btn(map.table.north, '主页') + shoulder('▶', '切换');
+  }
+  box.innerHTML = body;
+  box.dataset.ctx = ctx;
 }
 
 /** 测试模式下只做识别显示，不触发界面导航 */
@@ -3361,8 +3423,16 @@ function watchPadHome(pad) {
 function pollGamepad() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   const pad = [...pads].find((p) => p && p.connected);
+  // 连接/断开状态跟踪（断连由 gamepaddisconnected 事件提示，这里只管恢复）
+  if (pad && !state.padConnected) {
+    state.padConnected = true;
+    if (state.padWasConnected) toast('手柄已恢复', 'ok');
+    state.padWasConnected = true;
+  }
+  if (!pad && state.padConnected) state.padConnected = false;
+  state.activePad = pad || null;
   // 手柄有任意输入 → 当作一次活动（唤醒/重置屏保）
-  if (pad && ssPadActive(pad)) ssKick();
+  if (pad && ssPadActive(pad)) { ssKick(); setInputSource('pad'); }
   // 屏保中或刚退出：吞掉本次导航，避免退出瞬间误启动游戏/切换视图
   if (ss.active || Date.now() < ss.suppressUntil) return;
   // 按键测试：只显示识别结果，绝不触发导航（否则按 A 会直接把游戏启动起来）
@@ -3399,12 +3469,13 @@ function pollGamepad() {
   else if (pressed(14) || lx < -dead) dir = 'left';
   else if (pressed(15) || lx > dead) dir = 'right';
   if (dir !== padState.dir) { padState.dir = dir; padState.held = 0; padState.last = 0; }
-  const repeat = padState.held > 2 ? 100 : 260;
+  const repeat = padState.fastScroll ? 60 : (padState.held > 2 ? 100 : 260);
   if (dir && now - padState.last > repeat) {
     padState.last = now;
     padState.held += 1;
     const adjust = (dir === 'left' || dir === 'right') && adjustFocusable(dir === 'right' ? 1 : -1);
     if (!adjust) moveSpatial(dir);
+    rumble('move');
   }
 
   // LB / RB 切标签页，LT / RT 与右摇杆翻页
@@ -3426,16 +3497,33 @@ function pollGamepad() {
   };
 
   const map = padMap();
-  if (pressed(map.confirm) && once('aLast', 320)) {
+  // 按键按下时刻（长按语义：B 长按=直接回主页，A 长按=保持方向快进）
+  const trackHold = (key, isDown) => {
+    if (isDown && !padState[key + 'Down']) padState[key + 'Down'] = now;
+    if (!isDown) padState[key + 'Down'] = 0;
+    return padState[key + 'Down'] ? now - padState[key + 'Down'] : 0;
+  };
+  const confirmDown = pressed(map.confirm);
+  const cancelDown = pressed(map.cancel);
+  const confirmHeld = trackHold('confirm', confirmDown);
+  const cancelHeld = trackHold('cancel', cancelDown);
+  // 长按确认键：把方向重复间隔压到 60ms，实现"按住 A 快速浏览"
+  if (confirmHeld > 500) padState.fastScroll = true;
+  else if (!confirmDown) padState.fastScroll = false;
+
+  if (confirmDown && once('aLast', 320)) {
     // 卡片上按 A：先进详情，在详情里再按一次才是启动
     if (!activateFocus() && state.focusedId) openDetail(state.focusedId);
+    rumble('click');
   }
-  if (pressed(map.cancel) && once('bLast', 320)) goBack();
+  // B 短按=逐层返回；长按 600ms=直接回主页（Steam 大屏式）
+  if (cancelDown && once('bLast', 320) && cancelHeld < 600) goBack();
+  if (cancelHeld >= 600 && once('bHoldLast', 1200)) { goHome(); rumble('click'); }
   if (pressed(8) && once('backLast', 320)) goBack();
   if (pressed(9) && once('sLast', 400)) openSettings();
   if (pressed(10) && once('l3Last', 400)) $('searchInput').focus();
   // 收藏：X 键或右摇杆按下（R3）都行，老用户的手感不用改
-  if ((pressed(11) || pressed(map.favorite)) && once('r3Last', 400) && state.focusedId) toggleFavorite(state.focusedId);
+  if ((pressed(11) || pressed(map.favorite)) && once('r3Last', 400) && state.focusedId) { toggleFavorite(state.focusedId); rumble('favorite'); }
   // Y 键（按当前布局找物理位置）随时回主页面
   if (pressed(map.home) && once('yLast', 400)) goHome();
 }
@@ -3732,7 +3820,17 @@ async function boot() {
 
   window.addEventListener('gamepadconnected', (e) => {
     toast(`手柄已连接：${(e.gamepad && e.gamepad.id) || 'Gamepad'}`, 'ok');
+    state.padConnected = true;
+    state.padWasConnected = true;
   });
+  window.addEventListener('gamepaddisconnected', () => {
+    state.padConnected = false;
+    state.activePad = null;
+    toast('手柄已断开', 'warn');
+  });
+  // 鼠标一动就切回鼠标模式，显示系统指针（手柄模式会隐藏）
+  ['mousemove', 'pointerdown'].forEach((evt) =>
+    window.addEventListener(evt, () => setInputSource('mouse'), { passive: true }));
 
   api.game.onStarted(({ title }) => setStatus(`正在启动：${title}`));
   api.game.onExited(({ id, playtime }) => {
