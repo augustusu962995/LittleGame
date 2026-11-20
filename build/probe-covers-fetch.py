@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""验证联网补封面：启动新 exe → 触发 covers_fetch → 等待完成 → 统计封面覆盖率。"""
+"""验证多源联网补封面：启动新 exe → 单游戏诊断 → 批量抓取 → 统计覆盖率。"""
 import importlib.util, json, os, shutil, subprocess, sys, time
 
 ROOT = r'D:\迅雷下载\2026-11-17-21-46-41\dianyou'
 SRC = r'D:\点游'
 DST = r'D:\tmp-dianyou-fetch'
-EXE_SRC = os.path.join(ROOT, 'tauri-app', 'src-tauri', 'target', 'release', 'dianyou-tauri.exe')
+EXE = os.path.join(ROOT, 'tauri-app', 'src-tauri', 'target', 'release', 'dianyou-tauri.exe')
 PORT = 9434
 
 _spec = importlib.util.spec_from_file_location('pf', os.path.join(ROOT, 'build', 'probe-tauri-fresh.py'))
@@ -23,8 +23,7 @@ def main():
     if os.path.isdir(DST): shutil.rmtree(DST, ignore_errors=True)
     os.makedirs(DST, exist_ok=True)
     shutil.copytree(os.path.join(SRC, 'data'), os.path.join(DST, 'data'))
-    exe = os.path.join(DST, '点游.exe')
-    shutil.copy(EXE_SRC, exe)
+    exe = os.path.join(DST, '点游.exe'); shutil.copy(EXE, exe)
     b, c = cov_count(DST)
     print(f'启动前：{b} 游戏，{c} 封面', flush=True)
 
@@ -33,7 +32,7 @@ def main():
     p = subprocess.Popen([exe], cwd=DST, env=env)
     try:
         target = None
-        for _ in range(40):
+        for _ in range(60):
             time.sleep(0.5)
             try:
                 for t in json_get(f'http://127.0.0.1:{PORT}/json'):
@@ -41,29 +40,46 @@ def main():
                         target = t; break
             except Exception: pass
             if target: break
-        if not target: print('✖ 无 CDP'); return 1
+        if not target:
+            print('✖ 无 CDP'); return 1
+
         ws = WS(target['webSocketDebuggerUrl'])
         try:
             ws.call('Runtime.enable')
+            for _w in range(60):
+                rdy = ws.call('Runtime.evaluate', {'expression': "!!(window.__TAURI__&&window.__TAURI__.core)", 'returnByValue': True}, 30)
+                if rdy.get('result', {}).get('result', {}).get('value'):
+                    break
+                time.sleep(0.25)
+            print('Tauri API ready', flush=True)
+            ws.call('Runtime.evaluate', {
+                'expression': "(async()=>{try{return await window.__TAURI__.core.invoke('license_register',{email:'fetch@example.com'})}catch(e){return String(e)}})()",
+                'awaitPromise': True, 'returnByValue': True}, 60)
+
+            one = ws.call('Runtime.evaluate', {
+                'expression': "(async()=>{try{return await window.__TAURI__.core.invoke('covers_fetch_one',{id:'17bb1bee2648c7'})}catch(e){return {err:String(e)}}})()",
+                'awaitPromise': True, 'returnByValue': True}, 180)
+            print('单游戏抓取:', json.dumps(one.get('result', {}).get('result', {}).get('value'), ensure_ascii=False), flush=True)
+
             r = ws.call('Runtime.evaluate', {
-                'expression': "(async()=>{return await window.__TAURI__.core.invoke('covers_fetch')})()",
+                'expression': "(async()=>{try{return await window.__TAURI__.core.invoke('covers_fetch')}catch(e){return {err:String(e)}}})()",
                 'awaitPromise': True, 'returnByValue': True}, 60)
             print('covers_fetch 返回:', r.get('result', {}).get('result', {}).get('value'), flush=True)
-            # 等待后台线程抓取：轮询 cover 数，最多 5 分钟
-            for i in range(60):
+
+            for i in range(48):
                 time.sleep(5)
                 _, cnow = cov_count(DST)
-                if i % 4 == 0: print(f'  {i*5}s: {cnow} 张封面', flush=True)
-                if cnow >= b - 50:  # 大部分补上
-                    break
+                if i % 4 == 0:
+                    print(f'  {i * 5}s: {cnow} 张封面', flush=True)
         finally:
             ws.close()
     finally:
         p.terminate()
         try: p.wait(timeout=10)
         except Exception: p.kill()
+
     a, c2 = cov_count(DST)
-    print(f'完成后：{a} 游戏，{c2} 封面，联网补了 {c2-c} 张', flush=True)
+    print(f'完成后：{a} 游戏，{c2} 封面，联网新增 {c2 - c} 张', flush=True)
     return 0
 
 

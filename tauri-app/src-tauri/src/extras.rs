@@ -183,28 +183,54 @@ fn game_by_id(app: &tauri::AppHandle, id: &str) -> Option<Value> {
         .and_then(|a| a.iter().find(|g| g.get("id").and_then(|x| x.as_str()) == Some(id)).cloned())
 }
 
+/// 多源找封面（Steam → libretro 图库 → 必应图片），返回 (图片字节, 来源标记)
+fn find_cover_bytes(app: &tauri::AppHandle, g: &Value) -> Option<(Vec<u8>, String)> {
+    let title = g.get("title").and_then(|v| v.as_str()).unwrap_or("");
+    let platform = g.get("platform").and_then(|v| v.as_str()).unwrap_or("");
+    // 1) Steam 官方 CDN
+    if let Some(appid) = g.get("appid").and_then(|x| x.as_u64()).map(|x| x as u32)
+        .or_else(|| lookup_appid(app, title))
+    {
+        if let Some(bytes) = http_get(&steam_cover_url(appid), 12) {
+            return Some((bytes, "steam".into()));
+        }
+    }
+    let dir = data_dir(app);
+    let cache_dir = dir.join("index");
+    // 2) libretro 图库（主机/街机 ROM 竖版盒绘）
+    let plats = crate::platforms_json(app);
+    let plist: Vec<Value> = plats.as_array().cloned().unwrap_or_default();
+    let system = plist.iter()
+        .find(|p| p.get("key").and_then(|v| v.as_str()) == Some(platform))
+        .and_then(|p| p.get("system").and_then(|v| v.as_str()))
+        .unwrap_or("");
+    if !system.is_empty() {
+        if let Some((bytes, name)) = crate::covers_lib::find_cover(system, title, &cache_dir) {
+            return Some((bytes, format!("libretro:{}", name)));
+        }
+    }
+    // 3) 必应图片兜底
+    if let Some(bytes) = crate::covers_lib::bing_cover(title) {
+        return Some((bytes, "bing".into()));
+    }
+    None
+}
+
 /// 按名称给单个游戏找封面
 pub fn covers_fetch_one(app: &tauri::AppHandle, id: &str) -> Value {
     let game = match game_by_id(app, id) {
         Some(g) => g,
         None => return json!({ "ok": false, "error": "找不到这个游戏" }),
     };
-    let title = game.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string();
-    let appid = game.get("appid").and_then(|v| v.as_u64()).map(|x| x as u32)
-        .or_else(|| lookup_appid(app, &title));
-    let appid = match appid {
-        Some(a) => a,
-        None => return json!({ "ok": false, "error": format!("名字库里没匹配到《{}》，可以手动填 AppID 再取一次", title) }),
-    };
-    match http_get(&steam_cover_url(appid), 20) {
-        Some(bytes) => match save_cover(app, id, &bytes) {
+    match find_cover_bytes(app, &game) {
+        Some((bytes, how)) => match save_cover(app, id, &bytes) {
             Some(url) => {
                 let _ = app.emit("game-cover", json!({ "id": id, "coverUrl": url }));
-                json!({ "ok": true, "coverUrl": url, "how": "name", "appid": appid })
+                json!({ "ok": true, "coverUrl": url, "how": how })
             }
             None => json!({ "ok": false, "error": "封面写入失败" }),
         },
-        None => json!({ "ok": false, "error": "下载失败，检查网络后重试" }),
+        None => json!({ "ok": false, "error": "三个图源都没找到封面，可以手动填 AppID 再取一次" }),
     }
 }
 
@@ -255,15 +281,10 @@ fn fetch_batch(app: tauri::AppHandle, only: Option<Vec<String>>) {
         let mut added = 0usize;
         for (i, g) in targets.iter().enumerate() {
             let id = g.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
-            let title = g.get("title").and_then(|x| x.as_str()).unwrap_or("");
-            if let Some(appid) = g.get("appid").and_then(|x| x.as_u64()).map(|x| x as u32)
-                .or_else(|| lookup_appid(&app, title))
-            {
-                if let Some(bytes) = http_get(&steam_cover_url(appid), 8) {
-                    if let Some(url) = save_cover(&app, &id, &bytes) {
-                        added += 1;
-                        let _ = app.emit("game-cover", json!({ "id": id, "coverUrl": url }));
-                    }
+            if let Some((bytes, how)) = find_cover_bytes(&app, g) {
+                if let Some(url) = save_cover(&app, &id, &bytes) {
+                    added += 1;
+                    let _ = app.emit("game-cover", json!({ "id": id, "coverUrl": url, "how": how }));
                 }
             }
             let _ = app.emit("covers-progress", json!({
