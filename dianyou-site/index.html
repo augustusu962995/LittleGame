@@ -161,6 +161,19 @@
     .grid3, .grid2, .shots, .price { grid-template-columns: 1fr; }
     .hero { padding-top: 110px; }
   }
+  /* 手机小屏：收紧留白、缩小大字号，避免首屏被空白占满 */
+  @media (max-width: 600px) {
+    header .wrap { padding: 0 16px; }
+    .hero { padding: 88px 0 44px; }
+    .hero-meta { gap: 14px; flex-wrap: wrap; }
+    section.block { padding: 52px 0; }
+    .sec-head h2 { font-size: 22px; }
+    .price { padding: 22px !important; }
+    .price .num { font-size: 38px; }
+    .qr img { width: 200px; }
+    .btn { min-height: 42px; }
+    .hero-actions .btn { flex: 1 1 auto; text-align: center; }
+  }
 </style>
 </head>
 <body>

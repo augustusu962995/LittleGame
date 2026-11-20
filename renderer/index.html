@@ -515,6 +515,14 @@
               <button class="btn ghost small" id="rescanBtn">重新扫描</button>
               <button class="btn ghost small" id="coverBtn">联网搜海报</button>
             </div>
+            <div id="coverProgress" hidden style="margin:12px 0 4px">
+              <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px">
+                <span id="coverProgLabel">正在补齐封面…</span><span id="coverProgCount">0/0</span>
+              </div>
+              <div style="height:8px;border-radius:6px;background:rgba(255,255,255,.09);overflow:hidden">
+                <div id="coverProgBar" style="height:100%;width:0%;border-radius:6px;background:linear-gradient(90deg,var(--gold),rgba(var(--gold-rgb),.55));transition:width .18s ease"></div>
+              </div>
+            </div>
             <p class="hint" id="coverHint">找海报的顺序：主机游戏查 libretro 图库 → PC 游戏查内置 Steam 名称库（13.6 万条，缩写 csgo、连写 MonsterHunterWorld 都认）→ 都没有就去必应图片搜一张竖版海报。名字实在太乱（例如 re9）搜不准时，到游戏详情里点「AppID 补图」，填 Steam 商店页地址里那串数字即可。批量补封面会跳过图片搜索（太慢），单个点开效果更好。</p>
           </section>
 
