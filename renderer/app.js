@@ -2386,8 +2386,11 @@ function cycleTab(dir) {
   };
   const list = buildList();
   if (!list.length) return;
-  const cur = list.findIndex((it) => it.el === state.focusEl
-    || (it.el.classList.contains('is-active') && it.key.startsWith('tab:')));
+  // 关键：只按「当前真实焦点」定位，绝不用 is-active 兜底。
+  // 顶部主标签的「全部游戏」(.tab[data-view=all]) 与平台栏的「全部游戏」(.pb-item[data-platform=all])
+  // 会同时带 is-active，若用 is-active 兜底，焦点明明在下边平台栏，findIndex 却命中靠前的顶部 tab，
+  // 于是按一下 LB/RB 就“跳回最上边”。焦点不在本序列内时，直接从头/尾开始即可。
+  const cur = state.focusEl ? list.findIndex((it) => it.el === state.focusEl) : -1;
   let nextIdx;
   if (cur < 0) nextIdx = dir > 0 ? 0 : list.length - 1;
   else nextIdx = (cur + dir + list.length) % list.length;
