@@ -6,7 +6,11 @@
  *   node build/publish-gitee-tauri.js 1.20.0               # 打包 → 分卷 → 建 Release → 传附件 → 推源码
  *   node build/publish-gitee-tauri.js 1.20.0 --skip-build   # 包已打好，只上传
  *   node build/publish-gitee-tauri.js 1.20.0 --no-push      # 不推源码
+ *   node build/publish-gitee-tauri.js 1.20.0 --skip-site    # 不同步官网（Cloudflare 没登录时）
  *   node build/publish-gitee-tauri.js 1.20.0 --dry          # 只打印计划
+ *
+ * 发版成功后会自动调用 build/deploy-cf/sync-site.js 同步官网，
+ * 保证软件版本、官网首页、update.json 三者始终一致。
  *
  * 对外命名统一为「点游」，与旧版共用同一套 zip 名 / tag / 目录：
  * - zip：dianyou-{version}-win64.zip
@@ -29,6 +33,7 @@ const args = process.argv.slice(2);
 const version = (args.find((a) => /^\d+\.\d+\.\d+$/.test(a)) || '').trim();
 const skipBuild = args.includes('--skip-build');
 const noPush = args.includes('--no-push');
+const skipSite = args.includes('--skip-site');
 const dry = args.includes('--dry');
 const PART_SIZE = 90 * 1024 * 1024;
 
@@ -302,7 +307,7 @@ function main() {
     log('\n[dry] 将要：');
     log(`  1. 创建 Release ${TAG}，上传 ${info.count + (info.count > 1 ? 2 : 1)} 个附件`);
     log('  2. 推送源码（含 tauri-app/）');
-    log('  3. 不动 update.json，老用户不会自动覆盖数据（需手动下载）');
+    log('  3. 同步官网 diangame.online（首页 + update.json）');
     return;
   }
 
@@ -314,7 +319,28 @@ function main() {
 
   log('\n✔ 发版完成');
   log('  下载页：' + rel.page);
-  log('\n  注意：update.json 未改动，老版自动更新不会把新包覆盖到你的 data 目录。');
+
+  // 官网同步：软件发了新版，官网首页/update.json 必须跟着更新
+  if (skipSite) {
+    log('\n▶ 跳过官网同步（--skip-site），记得稍后手动跑 sync-site.js');
+  } else {
+    log('\n▶ 同步官网 diangame.online…');
+    const syncScript = path.join(ROOT, 'build', 'deploy-cf', 'sync-site.js');
+    if (!fs.existsSync(syncScript)) {
+      log('  ⚠ 找不到 sync-site.js，跳过官网同步');
+    } else {
+      try {
+        const out = execFileSync(process.execPath, [syncScript, version],
+          { encoding: 'utf8', stdio: 'inherit', timeout: 240000 });
+        log('  ✓ 官网已同步');
+      } catch (err) {
+        log('  ⚠ 官网同步失败（软件发版已成功）：' + String(err.message).slice(0, 200));
+        log('    稍后手动跑：node build/deploy-cf/sync-site.js ' + version);
+      }
+    }
+  }
+
+  log('\n  注意：update.json 跟随最新版，老用户自动更新不会覆盖 data 目录。');
 }
 
 main();

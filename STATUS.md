@@ -16,7 +16,11 @@
 - 回归测试 `test/quick-menu-gamepad.js`（7 项源码断言）全过。
 - ✅ **v1.20.12 已发布**：https://gitee.com/one1eno/dianyou/releases/tag/v1.20.12 （`dianyou-1.20.12-win64.zip` 86.8MB，匿名下载已验证）；exe FileVersion=1.20.12；Gitee 配额 0.34GB/1GB 充足。
 - ✅ 本地 `D:\点游` **已更新到 v1.20.12**（用户授权关掉占用进程后重跑更新脚本成功）；旧 v1.20.11 zip + exe.bak 已自动归档；GAME 213310 文件数不变；D 盘只剩 v1.20.12 zip。
-- ⚠️ 官网 `diangame.online` 仍是 v1.20.11，源文件 `dianyou-site/index.html` 已改 v1.20.12，需 Cloudflare 账号跑 `build/deploy-cf/deploy.sh` 更新（记得 `--branch=main`）。
+- ✅ 官网 `diangame.online` **已同步到 v1.20.12**：首页/www/update.json 三处 curl 验证通过。
+- ✅ **官网同步已自动化（用户明确要求：每次更新软件都要同步官网）**：
+  - 新增 `build/deploy-cf/sync-site.js`：先校验「软件/首页/update.json」三处版本一致 → 检查 CF 登录 → 跑 deploy.sh（`--branch=main`）→ curl 验证正式域名三处版本。版本不一致直接拒绝部署。
+  - `publish-gitee-tauri.js` 发版成功后**自动调用** sync-site.js；Cloudflare 没登录时加 `--skip-site` 稍后补跑。
+  - RUNBOOK 第 1/8 节已写入完整发版 SOP。实测：sync-site.js 全链路通过（含故意传错版本被正确拦截）。
 - ⚠️ **快手资料更新受阻**：kuaishou.com 主站登录态在自动化浏览器里不稳定（tab 间跳变、DOM 输入无效），创作者平台无资料编辑入口。素材已备好在桌面 `点游上传素材\`（快手-头像-点游logo.png / 快手-背景图.png），建议用户在自己浏览器手动改。
 
 ---
