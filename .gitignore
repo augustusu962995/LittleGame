@@ -55,3 +55,4 @@ desktop.ini
 build/shots/
 build/_*.js
 build/site-deploy/
+build/deploy-cf/login.log
