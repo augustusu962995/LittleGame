@@ -467,3 +467,22 @@ mod tests {
         assert!(plan.get("error").is_some(), "没配模拟器应报错");
     }
 }
+
+#[cfg(test)]
+mod emu_fallback_tests {
+    use super::*;
+
+    #[test]
+    fn test_switch_launch_falls_back_to_discovered_ryujinx() {
+        // 模拟用户环境：settings 里 emulatorRoot 空、detectedEmulators 空
+        let game = json!({"platform":"SWITCH","path":"D://点游//GAME//SWITCH//test.nsp","title":"测试游戏"});
+        let platforms_vec = vec![json!({"key":"SWITCH","label":"Switch","emulator":"ryujinx"})];
+        let settings = json!({});
+        let plan = build_launch(&game, &settings, &platforms_vec);
+        // 有模拟器时应该生成 spawn 计划（而不是报「没有找到 ryujinx」）
+        if std::path::Path::new(r"D:/点游模拟器/Ryujinx/Ryujinx.exe").is_file() {
+            assert!(plan.get("kind").and_then(|v|v.as_str()) == Some("spawn"),
+                "应兜底找到 Ryujinx 并生成启动计划，实际: {}", plan);
+        }
+    }
+}
