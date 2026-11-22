@@ -15,8 +15,9 @@
 - 修复 5 处（均在 `renderer/app.js`）：白名单加 `.qm-item/.qm-close`；`getFocusScope()` 优先返回未隐藏的 quickMenu；`openQuickMenu()` 打开后自动聚焦第一项并刷提示；`closeQuickMenu()` 清焦点刷提示；`goBack()` 里 B 键先关菜单；底部提示加 `menu` 上下文（▲▼选择 / A执行 / B关闭）。
 - 回归测试 `test/quick-menu-gamepad.js`（7 项源码断言）全过。
 - ✅ **v1.20.12 已发布**：https://gitee.com/one1eno/dianyou/releases/tag/v1.20.12 （`dianyou-1.20.12-win64.zip` 86.8MB，匿名下载已验证）；exe FileVersion=1.20.12；Gitee 配额 0.34GB/1GB 充足。
-- ⚠️ 本地 `D:\点游` 更新**未完成**：点游.exe 正在运行（PID 41116）占用文件，copy 报 WinError 32。需用户关闭软件后重跑 `D:\点游\更新点游.bat`，或我代跑（需用户确认可关进程）。
+- ✅ 本地 `D:\点游` **已更新到 v1.20.12**（用户授权关掉占用进程后重跑更新脚本成功）；旧 v1.20.11 zip + exe.bak 已自动归档；GAME 213310 文件数不变；D 盘只剩 v1.20.12 zip。
 - ⚠️ 官网 `diangame.online` 仍是 v1.20.11，源文件 `dianyou-site/index.html` 已改 v1.20.12，需 Cloudflare 账号跑 `build/deploy-cf/deploy.sh` 更新（记得 `--branch=main`）。
+- ⚠️ **快手资料更新受阻**：kuaishou.com 主站登录态在自动化浏览器里不稳定（tab 间跳变、DOM 输入无效），创作者平台无资料编辑入口。素材已备好在桌面 `点游上传素材\`（快手-头像-点游logo.png / 快手-背景图.png），建议用户在自己浏览器手动改。
 
 ---
 
