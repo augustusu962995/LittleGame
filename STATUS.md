@@ -1,8 +1,22 @@
 # 点游 · 当前状态快照
 
-> 最后更新：2026-11-22 14:15
+> 最后更新：2026-11-22 17:43
 > 这份文件随源码一起推送到 Gitee。换设备/换 AI 后先看这里，再看 RUNBOOK.md。
 > **核实平台数据请以后台实际页面为准，不要用 AI 的记忆或截图 OCR 猜。**
+
+---
+
+## 🔧 2026-11-22 顶部「快捷/其他」二级菜单手柄无法选（v1.20.12）
+
+- 用户现象（截图）：点顶部「快捷」弹出快捷方式面板（添加游戏/批量改名/全部平台/我的收藏…）后，手柄方向键和 A 键都选不了里面的项。
+- 根因两处：
+  1. `FOCUS_SELECTOR` 白名单没有 `.qm-item` → `getFocusables()` 找不到面板按钮
+  2. `getFocusScope()` 没把 `quickMenu` 当弹层 → 焦点会跑到主界面卡片
+- 修复 5 处（均在 `renderer/app.js`）：白名单加 `.qm-item/.qm-close`；`getFocusScope()` 优先返回未隐藏的 quickMenu；`openQuickMenu()` 打开后自动聚焦第一项并刷提示；`closeQuickMenu()` 清焦点刷提示；`goBack()` 里 B 键先关菜单；底部提示加 `menu` 上下文（▲▼选择 / A执行 / B关闭）。
+- 回归测试 `test/quick-menu-gamepad.js`（7 项源码断言）全过。
+- ✅ **v1.20.12 已发布**：https://gitee.com/one1eno/dianyou/releases/tag/v1.20.12 （`dianyou-1.20.12-win64.zip` 86.8MB，匿名下载已验证）；exe FileVersion=1.20.12；Gitee 配额 0.34GB/1GB 充足。
+- ⚠️ 本地 `D:\点游` 更新**未完成**：点游.exe 正在运行（PID 41116）占用文件，copy 报 WinError 32。需用户关闭软件后重跑 `D:\点游\更新点游.bat`，或我代跑（需用户确认可关进程）。
+- ⚠️ 官网 `diangame.online` 仍是 v1.20.11，源文件 `dianyou-site/index.html` 已改 v1.20.12，需 Cloudflare 账号跑 `build/deploy-cf/deploy.sh` 更新（记得 `--branch=main`）。
 
 ---
 
