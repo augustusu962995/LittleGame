@@ -1,8 +1,24 @@
 # 点游 · 当前状态快照
 
-> 最后更新：2026-11-22 21:35
+> 最后更新：2026-11-22 22:54
 > 这份文件随源码一起推送到 Gitee。换设备/换 AI 后先看这里，再看 RUNBOOK.md。
 > **核实平台数据请以后台实际页面为准，不要用 AI 的记忆或截图 OCR 猜。**
+
+---
+
+## 🔧 2026-11-22 PC 游戏识别不精准（v1.20.16）
+
+- 用户现象：GAME\windows 里放了 5 个游戏，识别成一堆条目——垃圾当游戏、同一游戏重复、标题是 exe 名。
+- 实测数据：`localFolders=['D:\点游\GAME\windows']`，一次扫描产出 **10 条**（应为 5 条）。
+- 根因两处：
+  1. `extras.rs::add_local_folder` **自己维护了一份只有 11 个关键词的 SKIP 表**（unins/setup/install…），漏掉 `crashhandler`/`part1`/`createdump`/`helper` 等；且递归深度 2、**每个 exe 收一条**，导致一游戏多条。
+  2. `scanner.rs::detect_main_exe` 有 `<2MB 一律跳过` 硬门槛。实测这些游戏主程序都很小：`Cuphead.exe` 0.6MB、`Stardew Valley.exe` 0.2MB、`DaveTheDiver.exe` 0.9MB——全被跳过，反而可能选中 4GB 的 `CD.v1.3.4.part1.exe`（分卷安装包）。
+- 修复：
+  1. `add_local_folder` 重写为「**一个游戏文件夹 = 一款游戏**」：根目录有主程序则整根算一款，否则每个一级子目录算一款；每款只用 `detect_main_exe` 挑一个 exe；标题取**文件夹名**（不再是 exe 名）。新增 `make_local_game_titled` + `find_main_exe_shallow`（支持 游戏名/bin、游戏名/runtime 布局）。
+  2. `detect_main_exe` 去掉 2MB 阈值，改为「垃圾词表过滤 → 与目录名同名优先 → 名字像主程序 → 体积最大兜底」；`is_junk_dir` 改 pub 供复用。
+  3. 测试：`detect_main_exe_real_layout`（5 个真实目录全部选中正确 exe）+ `part1_exe_dir_has_no_main_exe` 均通过。
+- 数据修复：备份 `library.backup-before-windows-fix-20261122224919.json` → 按新规则重建 windows 条目 **10 → 5 条**，标题改为中文文件夹名，**id 与旧条目逐一校验一致**、封面全部继承。总条目 615 → 610。
+- ✅ **v1.20.16 已发布**，官网同步 1.20.16，本地已更新。
 
 ---
 
