@@ -202,11 +202,15 @@ GAME\<平台名>\          包内自带的分平台空目录，放 ROM 后扫描
 方式二：想用别处的游戏（例如 D:\我的游戏），到 设置 → 游戏库 → 添加游戏目录
   选中该文件夹即可；也可为 PC 游戏点「添加本地游戏文件夹」自动找启动程序。
 
-【模拟器】
-在 设置 → 模拟器 里指定模拟器根目录，程序会自动识别：
-RetroArch 及核心、DuckStation、PCSX2、PPSSPP、RPCS3、
+【模拟器】本软件不含模拟器，需要你自己准备（模拟器体积太大，无法打包）。
+最省事的安装办法：
+1. 去各模拟器官网下载你需要的模拟器（如 Ryujinx 玩 Switch、RetroArch 玩红白机/街机/PS1）。
+2. 把整个模拟器文件夹（例如 Ryujinx、RetroArch）复制到「点游.exe 所在目录」。
+3. 回到点游，点顶部「重新检测」，程序会自动识别。
+也可以在 设置 → 模拟器 → 「选择模拟器目录」里选中模拟器所在的文件夹。
+支持自动识别：RetroArch 及核心、DuckStation、PCSX2、PPSSPP、RPCS3、
 Cemu、Ryujinx、Azahar、Citra、yuzu 等。
-也可以单独为某个模拟器指定 exe 路径与启动参数。
+某个平台启动不对时，可在「按平台指定」里手动切换。
 · PS1 默认用 RetroArch（swanstation 核心）。部分机器上 DuckStation 打不开 .cue
   （报「文件不存在」）会表现为黑屏；想用 DuckStation 可在设置里切换，它会以沉浸模式运行。
 

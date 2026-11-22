@@ -41,14 +41,21 @@ pub fn emulator_labels() -> Value {
 /// 自动发现模拟器根目录：按优先级探测常见位置，返回第一个「确实含模拟器 exe」的目录。
 /// 解决旧版 Electron 用户迁移到 Rust 版后 emulatorRoot 为空、找不到模拟器的问题。
 /// 候选顺序：用户配置的稳定目录 → 新版目录 → 旧版常见目录 → 数据目录
-pub fn discover_emulator_root(configured: &str) -> String {
+pub fn discover_emulator_root(configured: &str, install_dir: &str) -> String {
     let mut candidates: Vec<String> = Vec::new();
     if !configured.trim().is_empty() { candidates.push(configured.trim().to_string()); }
+
+    // 最高优先级：软件安装目录本身。
+    // 新用户把模拟器文件夹直接粘进点游目录（D:\点游\Ryujinx\ 这种）就能自动识别，零配置。
+    if !install_dir.trim().is_empty() {
+        let inst = install_dir.trim();
+        candidates.push(inst.to_string());                       // D:\点游\Ryujinx\...
+        candidates.push(format!("{}\\emulators", inst));          // D:\点游\emulators\Ryujinx\...
+    }
 
     // 常见位置（Windows 用户；路径写死优先级，避免全盘扫描拖慢启动）
     let fixed = [
         r"D:\点游模拟器",
-        r"D:\点游\emulators",
         r"D:\dianyou\emulators",
         r"C:\点游模拟器",
         r"C:\点游\emulators",
@@ -276,12 +283,17 @@ pub fn build_launch(game: &Value, settings: &Value, platforms: &[Value]) -> Valu
             // 兜底：设置里没检测到模拟器时，现场从常见位置找一次。
             // 旧版 Electron 迁移来的用户 emulatorRoot 为空，不这样做就会直接报错。
             let configured = settings.get("emulatorRoot").and_then(|v| v.as_str()).unwrap_or("");
-            let root = discover_emulator_root(configured);
+            // exe 所在目录 = 安装目录，让「把模拟器文件夹粘进点游目录」的布局也能识别
+            let install_dir = std::env::current_exe().ok()
+                .and_then(|p| p.parent().map(|d| d.to_string_lossy().to_string()))
+                .unwrap_or_default();
+            let root = discover_emulator_root(configured, &install_dir);
             let probed = detect_emulators(&root);
             if let Some(p) = probed.get(&emu_key).and_then(|v| v.as_str()) {
                 p.to_string()
             } else {
-                return json!({"error": format!("没有找到 {}，请在设置里指定模拟器路径", emu_key), "emulator": emu_key,
+                let emu_name = emulator_labels().get(&emu_key).and_then(|v|v.as_str()).unwrap_or(&emu_key).to_string();
+                return json!({"error": format!("没找到{}模拟器：把模拟器文件夹放进点游目录，或到 设置→模拟器→选择目录（再点重新检测）", emu_name), "emulator": emu_key,
                               "hint": format!("已探测根目录：{}", if root.is_empty() { "无".to_string() } else { root })});
             }
         }
@@ -408,18 +420,35 @@ mod tests {
 
     #[test]
     fn test_discover_emulator_root() {
-        // 用户实际环境：全套模拟器通过目录联接挂在 D:\点游模拟器
-        let root = discover_emulator_root("");
+        // 用户实际环境：全套模拟器在 D:\点游模拟器，安装目录是 D:\点游
+        let install = r"D:\点游";
+        let root = discover_emulator_root("", install);
         if std::path::Path::new(r"D:\点游模拟器").is_dir() {
             assert_eq!(root, r"D:\点游模拟器", "应自动发现稳定目录");
             let found = detect_emulators(&root);
             assert!(found.get("ryujinx").is_some(), "应检测到 Ryujinx: {}", found);
         }
-        // 配置了无效路径时，也应回退到自动发现
-        let root2 = discover_emulator_root(r"D:\不存在的路径\emulators");
+        // 配置了无效路径时，应回退到自动发现
+        let root2 = discover_emulator_root(r"D:\不存在的路径\emulators", install);
         if std::path::Path::new(r"D:\点游模拟器").is_dir() {
             assert_eq!(root2, r"D:\点游模拟器", "无效配置应回退到自动发现");
         }
+    }
+
+    #[test]
+    fn test_discover_emulator_in_install_dir() {
+        // 模拟新用户：把模拟器文件夹直接粘进点游安装目录（零配置布局）
+        use std::fs;
+        let tmp = std::env::temp_dir().join(format!("dy_install_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let fake_ryu = tmp.join("Ryujinx");
+        fs::create_dir_all(&fake_ryu).unwrap();
+        fs::write(fake_ryu.join("Ryujinx.exe"), b"fake").unwrap();
+        let found_root = discover_emulator_root("", tmp.to_string_lossy().as_ref());
+        assert_eq!(found_root, tmp.to_string_lossy(), "应识别安装目录里的模拟器文件夹");
+        let found = detect_emulators(&found_root);
+        assert!(found.get("ryujinx").is_some(), "应检测到安装目录里的 Ryujinx");
+        let _ = fs::remove_dir_all(&tmp);
     }
 
     fn platforms() -> Vec<Value> {

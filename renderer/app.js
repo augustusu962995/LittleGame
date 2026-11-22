@@ -2984,6 +2984,20 @@ function bindUi() {
     if (presetBtn) { sfx.click(); applyPerfPreset(file, presetBtn.dataset.preset); }
   });
 
+  if ($('pickEmuRoot')) $('pickEmuRoot').addEventListener('click', async () => {
+    const dir = await api.dialog.pickFolder();
+    if (!dir) return;
+    await saveSettings({ emulatorRoot: dir });
+    const r = await api.emulators.refresh();
+    state.settings.detectedEmulators = r.detected;
+    state.settings.availableCores = r.cores;
+    state.settings.emulatorLabels = r.labels;
+    if (r.root) state.settings.emulatorRoot = r.root;
+    renderSettings();
+    const n = Object.keys(r.detected || {}).length;
+    toast(n ? `已检测到 ${n} 个模拟器` : '这个目录里没找到模拟器，换个目录试试', n ? 'ok' : 'err');
+  });
+
   $('refreshEmu').addEventListener('click', async () => {
     const r = await api.emulators.refresh();
     state.settings.detectedEmulators = r.detected;

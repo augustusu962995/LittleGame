@@ -707,7 +707,10 @@ fn emulators_refresh(app: tauri::AppHandle) -> Value {
     let s = read_json(&dir.join("settings.json"), json!({}));
     // 从 emulatorRoot 自动探测 12 类模拟器；没配或配错时自动发现常见位置
     let configured = s.get("emulatorRoot").and_then(|v| v.as_str()).unwrap_or("");
-    let root = emulators::discover_emulator_root(configured);
+    // 软件安装目录（resource_dir）：支持把模拟器文件夹直接粘进点游目录的零配置布局
+    let install_dir = app.path().resource_dir()
+        .map(|p| plain_path(p).to_string_lossy().to_string()).unwrap_or_default();
+    let root = emulators::discover_emulator_root(configured, &install_dir);
     let mut found = emulators::detect_emulators(&root);
     // 合并用户手动配置的路径（手动优先）
     if let (Some(fmap), Some(cmap)) = (found.as_object_mut(), s.get("emulators").and_then(|v| v.as_object())) {
