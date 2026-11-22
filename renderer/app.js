@@ -752,14 +752,20 @@ function openQuickMenu(kind) {
   const m = $('quickMenu');
   if (!m) return;
   m.hidden = false;
-  requestAnimationFrame(() => m.classList.add('on'));
+  requestAnimationFrame(() => {
+    m.classList.add('on');
+    // 手柄打开菜单后自动聚焦第一项，方向键即可上下选、A 键触发
+    const first = m.querySelector('.qm-item');
+    if (first) focusEl(first);
+    renderPadHints();
+  });
 }
 
 function closeQuickMenu() {
   const m = $('quickMenu');
   if (!m || m.hidden) return;
   m.classList.remove('on');
-  setTimeout(() => { m.hidden = true; }, 180);
+  setTimeout(() => { m.hidden = true; state.focusEl = null; renderPadHints(); }, 180);
 }
 
 
@@ -1192,13 +1198,17 @@ const FOCUS_SELECTOR = [
   '.src-card input[type="password"]', '.meta-editor .btn', '.meta-editor input',
   '.meta-editor textarea', '#optDeadzone',
   '.hall-tab', '.hall-tool', '.hall-sort', '.hall-actions .btn',
-  '.perf-card .btn'
+  '.perf-card .btn',
+  '.qm-item', '.qm-close'
 ].join(', ');
 
 function getFocusScope() {
   const confirm = $('confirmOverlay');
   const settings = $('settingsOverlay');
   const detail = $('detailOverlay');
+  const quick = $('quickMenu');
+  // 顶部「快捷 / 其他」二级菜单：焦点必须锁在面板内，否则手柄会跑到主界面卡片上
+  if (quick && !quick.hidden) return quick;
   if (confirm && !confirm.hidden) return confirm;
   if (settings && !settings.hidden) return settings;
   if (detail && !detail.hidden) return detail;
@@ -3328,6 +3338,7 @@ function renderPadHints() {
     .find((id) => $(id) && !$(id).hidden);
   let ctx = 'browse';
   if (state.hosting) ctx = 'game';
+  else if ($('quickMenu') && !$('quickMenu').hidden) ctx = 'menu';
   else if (overlay === 'detailOverlay') ctx = 'detail';
   else if (overlay === 'settingsOverlay') ctx = 'settings';
   else if (overlay) ctx = 'dialog';
@@ -3335,6 +3346,8 @@ function renderPadHints() {
   let body;
   if (ctx === 'game') {
     body = shoulder('LT+RT', '回主页') + shoulder('Back', '重开') + btn(map.table.cancel, '返回模拟器');
+  } else if (ctx === 'menu') {
+    body = btn(map.table.south, '执行') + shoulder('▲▼', '选择') + btn(map.table.east, '关闭');
   } else if (ctx === 'detail') {
     body = btn(map.table.west, '收藏') + btn(map.table.south, '启动') +
            btn(map.table.east, '返回') + btn(map.table.north, '主页') +
@@ -3500,7 +3513,8 @@ function pollGamepad() {
   if (Math.abs(ry) > 0.35 && once('scrollLast', 140)) scrollPage(ry > 0 ? 1 : -1, 300);
 
   const goBack = () => {
-    if (!$('appidOverlay').hidden) closeAppidDialog();
+    if ($('quickMenu') && !$('quickMenu').hidden) closeQuickMenu();
+    else if (!$('appidOverlay').hidden) closeAppidDialog();
     else if (!$('renameOverlay').hidden) closeRename();
     else if (!$('detailOverlay').hidden) closeDetail();
     else if (!$('settingsOverlay').hidden) closeSettings();
