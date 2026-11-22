@@ -833,9 +833,13 @@ fn game_launch(app: tauri::AppHandle, id: String) -> Value {
 
     // 窗口接管（仅 spawn 类型；url/shell 由系统启动，无法接管）
     let mode = settings.get("launchMode").and_then(|v| v.as_str()).unwrap_or("embed").to_string();
-    // Qt 系模拟器与原生 PC 游戏用沉浸全屏（SetParent 后 D3D/Qt 会黑屏）
+    // 沉浸全屏名单：这些窗口被 SetParent 成子窗口后会黑屏（渲染上下文绑在原窗口上）
+    // - Qt 系：duckstation / pcsx2 / ppsspp / rpcs3
+    // - SDL2+OpenGL/Vulkan 系：ryujinx / retroarch（实测嵌入后不出画面）
+    // - 原生 PC 游戏：direct / launcher
     let emu = plan.get("emulator").and_then(|v| v.as_str()).unwrap_or("");
-    let force_immersive = matches!(emu, "duckstation"|"pcsx2"|"ppsspp"|"rpcs3"|"direct"|"launcher");
+    let force_immersive = matches!(emu,
+        "duckstation"|"pcsx2"|"ppsspp"|"rpcs3"|"ryujinx"|"retroarch"|"direct"|"launcher");
     let mut mode = mode;
     if mode == "embed" && force_immersive { mode = "immersive".into(); }
     let can_host = kind == "spawn" && pid != 0 && mode != "window" && cfg!(windows);

@@ -364,13 +364,10 @@ pub fn launch(plan: &Value) -> Result<(u32, String), String> {
             let cwd = plan.get("cwd").and_then(|v| v.as_str()).map(PathBuf::from);
             let mut c = Command::new(cmd);
             c.args(&args).stdout(Stdio::null()).stderr(Stdio::null());
-            // DETACHED_PROCESS：.NET 模拟器（Ryujinx）调用 Console.Title 不会因句柄无效崩溃
-            #[cfg(windows)]
-            {
-                use std::os::windows::process::CommandExt;
-                const DETACHED_PROCESS: u32 = 0x00000008;
-                c.creation_flags(DETACHED_PROCESS);
-            }
+            // 【不要加 DETACHED_PROCESS】实测：Ryujinx 是 .NET 应用，用 DETACHED_PROCESS
+            // 启动会让 CLR 直接崩溃（退出码 0xE0434352），表现就是「点游戏没反应」。
+            // 早期注释以为它能避免 Console.Title 崩溃，方向是反的。
+            // 现在不加任何 creation_flags：Ryujinx / RetroArch / Qt 系模拟器均实测正常。
             if let Some(d) = cwd { c.current_dir(d); }
             let child = c.spawn().map_err(|e| format!("启动失败：{}", e))?;
             Ok((child.id(), "spawn".into()))
