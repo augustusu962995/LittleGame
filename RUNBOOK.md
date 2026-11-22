@@ -34,7 +34,8 @@
 | 仓库 | https://gitee.com/one1eno/dianyou （公开） |
 | 默认分支 | master |
 | clone | `git clone https://gitee.com/one1eno/dianyou.git` |
-| 发版命令 | `node build/publish-gitee-tauri.js <版本号>`（打包+分卷+建 Release+推源码） |
+| 发版命令 | `node build/publish-gitee-tauri.js <版本号>`（打包+建 Release+推源码+**自动同步官网**） |
+| 官网同步 | 发版脚本末尾自动调 `build/deploy-cf/sync-site.js`；单独跑 `node build/deploy-cf/sync-site.js <版本>`；只检查 `node build/deploy-cf/sync-site.js --check`；Cloudflare 没登录时发版加 `--skip-site` 稍后补 |
 | 单独打包 | `node build/make-share-tauri.js <版本号>` → `build/share/点游/` |
 | 编译 exe | `tauri-app/build_release.bat`（产物 `tauri-app/src-tauri/target/release/dianyou-tauri.exe`） |
 
@@ -126,8 +127,17 @@ node build/build-tauri-frontend.js --no-obf  # 明文版（调试用）
   整包重新导入需 admin
 - 官网源文件始终是 `dianyou-site/`：改官网先改这里 → 若改的是结构/样式，需同步重传到团队空间页面
 
-**发版后固定动作**：上传新 zip 到 Gitee Release → 改 `dianyou-site/index.html` 的版本号和直链
-→ 同步改 `README.md` 和团队空间官网页面的版本号/直链 → commit/push。
+**发版后固定动作（必须同步官网，用户明确要求）**：
+1. 改版本号：8 处字段一次性同步 —— `package.json` / `tauri.conf.json` / `Cargo.toml` / `Cargo.lock` /
+   两个 `update.json` / `README.md` / `dianyou-site/index.html`。
+2. 编译 exe（`build_release.bat`）→ 确认 FileVersion == 目标版本（曾踩过「只改文案漏改版本字段」的坑）。
+3. 打包 zip → `node build/publish-gitee-tauri.js <版本>`：建 Release + 上传 + 推源码 + **自动同步官网**。
+4. 官网同步由发版脚本自动完成（`sync-site.js`）：先校验三处版本一致，再用 `--branch=main` 部署到
+   Production（正式域名），最后 curl 验证 `diangame.online` 首页/www/update.json 三处版本。
+   若 Cloudflare 没登录，发版加 `--skip-site`，之后补跑 `node build/deploy-cf/sync-site.js <版本>`。
+5. 本地 `D:\点游` 更新：双击 `更新点游.bat`（白名单只覆盖程序，GAME/data 绝不动，老版本自动归档到
+   `D:\点游退役文件\`）。**若点游.exe 正在运行会锁文件，先关软件**。
+6. 更新 `STATUS.md` 并 commit/push。
 
 旧 WorkBuddy 分享链接仍需原账号才能发布，已不是唯一入口。
 
