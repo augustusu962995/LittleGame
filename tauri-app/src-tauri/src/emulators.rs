@@ -38,6 +38,42 @@ pub fn emulator_labels() -> Value {
     })
 }
 
+/// 自动发现模拟器根目录：按优先级探测常见位置，返回第一个「确实含模拟器 exe」的目录。
+/// 解决旧版 Electron 用户迁移到 Rust 版后 emulatorRoot 为空、找不到模拟器的问题。
+/// 候选顺序：用户配置的稳定目录 → 新版目录 → 旧版常见目录 → 数据目录
+pub fn discover_emulator_root(configured: &str) -> String {
+    let mut candidates: Vec<String> = Vec::new();
+    if !configured.trim().is_empty() { candidates.push(configured.trim().to_string()); }
+
+    // 常见位置（Windows 用户；路径写死优先级，避免全盘扫描拖慢启动）
+    let fixed = [
+        r"D:\点游模拟器",
+        r"D:\点游\emulators",
+        r"D:\dianyou\emulators",
+        r"C:\点游模拟器",
+        r"C:\点游\emulators",
+    ];
+    for p in fixed { candidates.push(p.to_string()); }
+
+    // 从环境变量/用户目录兜底
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        candidates.push(format!(r"{}\点游\emulators", appdata));
+    }
+
+    for root in candidates {
+        if !Path::new(&root).is_dir() { continue; }
+        // 命中任意一个已知模拟器就算这个根目录有效
+        for (_, probes) in EMULATOR_PROBES {
+            for rel in *probes {
+                if Path::new(&root).join(rel).is_file() {
+                    return root;
+                }
+            }
+        }
+    }
+    String::new()
+}
+
 /// 在模拟器根目录探测所有可用模拟器
 pub fn detect_emulators(root: &str) -> Value {
     let mut found = serde_json::Map::new();
@@ -236,7 +272,19 @@ pub fn build_launch(game: &Value, settings: &Value, platforms: &[Value]) -> Valu
         .unwrap_or(platform_emu).to_string();
     let exe = match emus.get(&emu_key) {
         Some(e) => e.clone(),
-        None => return json!({"error": format!("没有找到 {}，请在设置里指定模拟器路径", emu_key), "emulator": emu_key}),
+        None => {
+            // 兜底：设置里没检测到模拟器时，现场从常见位置找一次。
+            // 旧版 Electron 迁移来的用户 emulatorRoot 为空，不这样做就会直接报错。
+            let configured = settings.get("emulatorRoot").and_then(|v| v.as_str()).unwrap_or("");
+            let root = discover_emulator_root(configured);
+            let probed = detect_emulators(&root);
+            if let Some(p) = probed.get(&emu_key).and_then(|v| v.as_str()) {
+                p.to_string()
+            } else {
+                return json!({"error": format!("没有找到 {}，请在设置里指定模拟器路径", emu_key), "emulator": emu_key,
+                              "hint": format!("已探测根目录：{}", if root.is_empty() { "无".to_string() } else { root })});
+            }
+        }
     };
     let custom_args = settings.get("platformArgs").and_then(|v| v.get(pkey)).and_then(|v| v.as_str()).unwrap_or("");
     let available_cores: Vec<String> = settings.get("availableCores").and_then(|v| v.as_array())
@@ -357,6 +405,22 @@ fn open_shell(target: &str) -> Result<(), String> { open_url(target) }
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_discover_emulator_root() {
+        // 用户实际环境：全套模拟器通过目录联接挂在 D:\点游模拟器
+        let root = discover_emulator_root("");
+        if std::path::Path::new(r"D:\点游模拟器").is_dir() {
+            assert_eq!(root, r"D:\点游模拟器", "应自动发现稳定目录");
+            let found = detect_emulators(&root);
+            assert!(found.get("ryujinx").is_some(), "应检测到 Ryujinx: {}", found);
+        }
+        // 配置了无效路径时，也应回退到自动发现
+        let root2 = discover_emulator_root(r"D:\不存在的路径\emulators");
+        if std::path::Path::new(r"D:\点游模拟器").is_dir() {
+            assert_eq!(root2, r"D:\点游模拟器", "无效配置应回退到自动发现");
+        }
+    }
 
     fn platforms() -> Vec<Value> {
         vec![

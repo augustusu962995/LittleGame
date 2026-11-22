@@ -705,9 +705,10 @@ fn import_info(app: tauri::AppHandle) -> Value { extras::import_info(&app) }
 fn emulators_refresh(app: tauri::AppHandle) -> Value {
     let dir = data_dir(&app);
     let s = read_json(&dir.join("settings.json"), json!({}));
-    // 从 emulatorRoot 自动探测 12 类模拟器
-    let root = s.get("emulatorRoot").and_then(|v| v.as_str()).unwrap_or("");
-    let mut found = emulators::detect_emulators(root);
+    // 从 emulatorRoot 自动探测 12 类模拟器；没配或配错时自动发现常见位置
+    let configured = s.get("emulatorRoot").and_then(|v| v.as_str()).unwrap_or("");
+    let root = emulators::discover_emulator_root(configured);
+    let mut found = emulators::detect_emulators(&root);
     // 合并用户手动配置的路径（手动优先）
     if let (Some(fmap), Some(cmap)) = (found.as_object_mut(), s.get("emulators").and_then(|v| v.as_object())) {
         for (k, v) in cmap {
@@ -720,11 +721,13 @@ fn emulators_refresh(app: tauri::AppHandle) -> Value {
     let labels = emulators::emulator_labels();
     let mut cur = s.clone();
     if let Some(o) = cur.as_object_mut() {
+        // 把自动发现的根目录写回设置，设置页可见、下次直接用
+        if !root.is_empty() { o.insert("emulatorRoot".into(), json!(root)); }
         o.insert("detectedEmulators".into(), found.clone());
         o.insert("availableCores".into(), json!(cores));
     }
     let _ = write_json(&dir.join("settings.json"), &cur);
-    json!({ "detected": found, "cores": cores, "labels": labels })
+    json!({ "detected": found, "cores": cores, "labels": labels, "root": root })
 }
 
 // 还未在 Rust 侧实现的：明确报错，不做「假成功」

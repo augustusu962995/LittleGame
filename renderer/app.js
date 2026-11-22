@@ -2989,9 +2989,11 @@ function bindUi() {
     state.settings.detectedEmulators = r.detected;
     state.settings.availableCores = r.cores;
     state.settings.emulatorLabels = r.labels;
+    if (r.root) state.settings.emulatorRoot = r.root;
     renderSettings();
     loadPerfStatus();
-    toast(`已检测到 ${Object.keys(r.detected).length} 个模拟器`, 'ok');
+    const n = Object.keys(r.detected || {}).length;
+    toast(n ? `已检测到 ${n} 个模拟器${r.root ? '（' + r.root + '）' : ''}` : '没找到模拟器，请检查模拟器目录', n ? 'ok' : 'err');
   });
 
   $('swatches').addEventListener('click', (e) => {
