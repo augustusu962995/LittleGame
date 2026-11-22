@@ -1,8 +1,24 @@
 # 点游 · 当前状态快照
 
-> 最后更新：2026-11-22 17:43
+> 最后更新：2026-11-22 18:26
 > 这份文件随源码一起推送到 Gitee。换设备/换 AI 后先看这里，再看 RUNBOOK.md。
 > **核实平台数据请以后台实际页面为准，不要用 AI 的记忆或截图 OCR 猜。**
+
+---
+
+## 🔧 2026-11-22 模拟器整合 + Rust 重构（v1.20.13）
+
+- 用户现象：启动 Switch 游戏报「没有找到 ryujinx，请在设置里指定模拟器路径」。
+- 根因：旧版 Electron 点游整个目录（含 22GB emulators）在 11-18 被删进回收站；Rust 版 `emulatorRoot` 为空、`detectedEmulators` 空，找不到任何模拟器。**不是代码 bug，是迁移配置问题**。
+- 处理（用户选择「接回来 + Rust 重构 + 发最新版」）：
+  1. 把 `emulators` 从回收站**同盘移动**到永久目录 `D:\点游模拟器`（42,677 文件数前后一致，0 复制秒完成），不再依赖回收站；含 16 类模拟器、Ryujinx 两个版本、RetroArch 等。
+  2. Rust 重构：`emulators.rs` 新增 `discover_emulator_root()`，按优先级自动发现常见位置（D:\点游模拟器 优先）；`emulators_refresh` 自动写入发现的 root；`build_launch` 在设置为空时**现场兜底探测**，不再直接报错。
+  3. 前端：`refreshEmu` toast 显示发现的根目录，便于诊断。
+  4. settings.json 的 `emulatorRoot` 已写入 `D:\点游模拟器`。
+- 测试：`test_discover_emulator_root` + `test_switch_launch_falls_back_to_discovered_ryujinx` 均通过（cargo test --release）。
+- ✅ **v1.20.13 已发布**：https://gitee.com/one1eno/dianyou/releases/tag/v1.20.13
+- ✅ 官网自动同步流程首次实战成功：diangame.online 首页/www/update.json 三处均为 v1.20.13。
+- ✅ 本地 `D:\点游` 已更新到 v1.20.13；ROM 213310 不变；旧版自动归档。
 
 ---
 
