@@ -14,7 +14,7 @@
 
 | 版本 | 说明 | 链接 |
 |---|---|---|
-| **v1.20.14**（最新） | Windows 10/11 64 位，免安装，约 87 MB | [下载 zip](https://gitee.com/one1eno/dianyou/releases/download/v1.20.14/dianyou-1.20.14-win64.zip) |
+| **v1.20.15**（最新） | Windows 10/11 64 位，免安装，约 87 MB | [下载 zip](https://gitee.com/one1eno/dianyou/releases/download/v1.20.15/dianyou-1.20.15-win64.zip) |
 | 历史版本 | v1.18.5 ~ v1.20.6 | [全部 Release](https://gitee.com/one1eno/dianyou/releases) |
 | 使用说明 | 扫描、模拟器配置、手柄设置 | [查看](dianyou-site/downloads/使用说明.txt) |
 
