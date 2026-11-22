@@ -5,9 +5,9 @@
     "修复：手柄 LB/RB 切换标签时，顶部主标签与平台栏的两个「全部游戏」都被判为选中，导致焦点在下边时按一下就跳回最顶部，无法依次选择平台分类"
   ],
   "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.11/dianyou-1.20.11-win64.zip",
-  "size": 91062830,
+  "size": 91016411,
   "page": "https://gitee.com/one1eno/dianyou/releases",
   "name": "dianyou-1.20.11-win64.zip",
-  "sha256": "59537b36613f33b9a467b2bc205ac06aba47e7af6ff934afe0b9f2d6edb1b585",
+  "sha256": "ec0545589ee617b7d9f90781d58078ce5c0c5eea6d321611a85e5b70dd9e5230",
   "parts": []
 }

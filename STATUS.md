@@ -1,8 +1,21 @@
 # 点游 · 当前状态快照
 
-> 最后更新：2026-11-20 20:25
+> 最后更新：2026-11-22 14:15
 > 这份文件随源码一起推送到 Gitee。换设备/换 AI 后先看这里，再看 RUNBOOK.md。
 > **核实平台数据请以后台实际页面为准，不要用 AI 的记忆或截图 OCR 猜。**
+
+---
+
+## 🔧 2026-11-22 手柄 LB/RB 切标签"跳回顶部"修复（v1.20.11）
+
+- 用户现象：顶部主标签有「全部游戏」、平台栏也有「全部游戏」，手柄在下边选中后按 LB/RB 会跳回最顶部，无法依次选平台分类。（分享记录里提过但一直没修干净的旧 bug）
+- 根因：`renderer/app.js` 的 `cycleTab()` 用 `el===focusEl || (is-active && key startsWith tab:)` 定位当前项；两个「全部游戏」在 view=all 时都带 is-active，`findIndex` 命中靠前的顶部 tab。
+- 修复：改为只按真实焦点 `state.focusEl` 精确定位，不再用 is-active 兜底。
+- 回归测试：`test/cycle-tab-focus.js`（5 项，含旧写法反证）全过。
+- 已重新生成 Tauri 前端产物（`--no-obf`，与上一版一致，未引入混淆依赖）、编译 exe（FileVersion 1.20.11）、打包发布。
+- ✅ v1.20.11 已发布：https://gitee.com/one1eno/dianyou/releases/tag/v1.20.11 （`dianyou-1.20.11-win64.zip` 86.8MB，单卷，匿名下载已验证）
+- update.json 按 v1.20.10 起的新约定跟随最新版（sha256/size 已回填真实值 `91016411` / `ec054558…`）。
+- ⚠️ 官网 `diangame.online` 源文件 `dianyou-site/` 的版本号已改，但**线上页面尚未重新部署**（需切到有 Cloudflare 权限的账号跑 `build/deploy-cf/deploy.sh`）。
 
 ---
 
@@ -35,12 +48,12 @@
 
 | 项 | 状态 |
 |---|---|
-| 最新版本 | **v1.20.9**（2026-11-20 发布，手柄 Steam 大屏化） |
-| Gitee | https://gitee.com/one1eno/dianyou/releases/tag/v1.20.9 |
-| 上一版 | v1.20.8（封面认领修复）https://gitee.com/one1eno/dianyou/releases/tag/v1.20.8 |
-| 包名 | `dianyou-1.20.9-win64.zip`（86.9 MB，单卷，匿名下载已验证） |
+| 最新版本 | **v1.20.11**（2026-11-22 发布，修复手柄 LB/RB 切标签焦点跳回顶部） |
+| Gitee | https://gitee.com/one1eno/dianyou/releases/tag/v1.20.11 |
+| 上一版 | v1.20.10（补封面 libretro 打通）https://gitee.com/one1eno/dianyou/releases/tag/v1.20.10 |
+| 包名 | `dianyou-1.20.11-win64.zip`（86.8 MB，单卷，匿名下载已验证，sha256 `ec054558…`） |
 | 本地交付包 | `D:\点游\`（仍是旧 exe，未覆盖；换新需把新版 exe 复制过去或整体重打包） |
-| Gitee Release | 旧 10 个已全删（v1.18.5~v1.20.7），仅保留 v1.20.8 / v1.20.9；元数据备份在 `build/gitee-releases-backup-before-delete.json` |
+| Gitee Release | 旧 10 个已全删（v1.18.5~v1.20.7），当前保留 v1.20.8 / v1.20.9 / v1.20.10 / v1.20.11；元数据备份在 `build/gitee-releases-backup-before-delete.json`。1GB 附件配额偏紧，下次发版前可能需再清 |
 | 官网 | 源文件已同步进仓库 `dianyou-site/`（v1.20.7，下载链接已改为 Gitee Release 直链，不依赖发布站账号） |
 | 官网落地页 | ✅ 已新建仓库根目录 `README.md`：介绍 + 截图 + Release 直链，Gitee 仓库首页直接可见，零账号依赖 |
 | **官网新线上（多账号可编辑）** | ✅ https://workbuddy.link/p/OTYI5MwGyV6YWU0lOZe0fW （2026-11-19 发布，公开可见） |
