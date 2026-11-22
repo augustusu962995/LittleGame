@@ -794,9 +794,15 @@ fn chrono_now() -> u64 {
 }
 
 fn make_local_game(path: &Path, external: &str) -> Value {
-    let p = path.to_string_lossy().to_string();
     let stem = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-    let title = clean_title(&stem);
+    make_local_game_titled(path, external, &stem)
+}
+
+/// 同上，但标题由调用方指定（文件夹导入时用「游戏文件夹名」而不是 exe 文件名，
+/// 避免 Cuphead.exe 显示成 Cuphead、DaveTheDiver.exe 显示成 DaveTheDiver）
+fn make_local_game_titled(path: &Path, external: &str, title: &str) -> Value {
+    let p = path.to_string_lossy().to_string();
+    let title = clean_title(title);
     json!({
         "id": md5_14(&format!("{}|{}", external.to_uppercase(), p.to_lowercase())),
         "title": title,
@@ -838,32 +844,69 @@ pub async fn add_local_exe(app: &tauri::AppHandle) -> Value {
     r
 }
 
+/// 在目录里找主程序；本层没有就下探一层（常见布局：游戏名/bin、游戏名/runtime、游戏名/游戏名）
+fn find_main_exe_shallow(dir: &Path) -> Option<String> {
+    if let Some(e) = crate::scanner::detect_main_exe(dir) { return Some(e); }
+    let mut subs: Vec<PathBuf> = fs::read_dir(dir).ok()?.flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect();
+    subs.sort();
+    for sub in subs {
+        let name = sub.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        if name.starts_with('.') || crate::scanner::is_junk_dir(&name) { continue; }
+        if let Some(e) = crate::scanner::detect_main_exe(&sub) { return Some(e); }
+    }
+    None
+}
+
+/// 添加本地游戏文件夹。
+///
+/// 设计原则：**一个游戏文件夹 = 一款游戏**。
+/// 旧实现递归深度 2、把每个 exe 都收成一条，导致同一个游戏出现多条、
+/// UnityCrashHandler64 / createdump / xxx.part1.exe 这类垃圾被当成游戏。
+/// 现在：根目录本身有主程序就整根算一款；否则每个一级子目录算一款，
+/// 每款只用 detect_main_exe 挑一个主程序，标题取文件夹名。
 pub async fn add_local_folder(app: &tauri::AppHandle) -> Value {
     let picked = crate::dialogs::pick_folder(app.clone()).await;
     let Some(dir) = picked else { return json!({ "ok": false }) };
     let root = PathBuf::from(&dir);
     if !root.is_dir() { return json!({ "ok": false, "error": "目录不存在" }); }
 
-    // 只认「像游戏入口」的 exe：跳过安装器、运行库、卸载器
-    const SKIP: &[&str] = &["unins", "setup", "install", "vcredist", "dxsetup", "dotnet",
-                            "crashreport", "report", "update", "uninstall", "config"];
+    fn folder_name(p: &Path) -> String {
+        p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
+    }
+
     let mut found: Vec<Value> = Vec::new();
-    let mut stack = vec![(root.clone(), 0usize)];
-    while let Some((d, depth)) = stack.pop() {
-        if depth > 2 { continue; }
-        let Ok(rd) = fs::read_dir(&d) else { continue };
-        for e in rd.flatten() {
-            let p = e.path();
-            if p.is_dir() { stack.push((p, depth + 1)); continue; }
-            let name = p.file_name().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
-            let ok_ext = name.ends_with(".exe") || name.ends_with(".lnk");
-            if !ok_ext { continue; }
-            if SKIP.iter().any(|k| name.contains(k)) { continue; }
-            // 优先 64 位游戏目录里的主程序；深度 0 的直接收
-            found.push(make_local_game(&p, "local"));
+    let mut seen_paths = std::collections::HashSet::new();
+
+    let mut push = |exe: &str, title: &str, found: &mut Vec<Value>| {
+        let key = exe.to_lowercase();
+        if !seen_paths.insert(key) { return; }
+        found.push(make_local_game_titled(Path::new(exe), "local", title));
+    };
+
+    // 情况 A：选中的目录本身就是一个游戏目录（里面有主程序）→ 整根算一款
+    if let Some(exe) = crate::scanner::detect_main_exe(&root) {
+        let title = folder_name(&root);
+        push(&exe, &title, &mut found);
+    } else {
+        // 情况 B：选中的是游戏集合目录 → 每个一级子目录算一款
+        let mut subs: Vec<PathBuf> = match fs::read_dir(&root) {
+            Ok(rd) => rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect(),
+            Err(_) => Vec::new(),
+        };
+        subs.sort();
+        for sub in subs {
+            let name = folder_name(&sub);
+            if name.starts_with('.') || crate::scanner::is_junk_dir(&name) { continue; }
+            if let Some(exe) = find_main_exe_shallow(&sub) {
+                push(&exe, &name, &mut found);
+            }
             if found.len() >= 200 { break; }
         }
     }
+
     if found.is_empty() {
         return json!({ "ok": true, "added": 0, "total": 0, "dir": dir });
     }

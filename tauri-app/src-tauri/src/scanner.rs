@@ -64,7 +64,7 @@ fn is_junk_exe(name: &str) -> bool {
 }
 
 /// 不应作为游戏入口的目录
-fn is_junk_dir(name: &str) -> bool {
+pub fn is_junk_dir(name: &str) -> bool {
     const JUNK_DIRS: &[&str] = &[
         "redist", "_commonredist", "commonredist", "directx", "vcredist", "dotnet", "dotnetfx",
         "support", "installer", "installers", "prerequisites", "prereq", "__installer", "_installer",
@@ -97,31 +97,49 @@ pub fn find_art(dir: &Path) -> Option<String> {
     None
 }
 
-/// Windows 目录：按名字/体积挑真正的主程序（不取第一个 exe）
+/// Windows 目录：挑真正的主程序（不取第一个 exe）
+///
+/// 修正记录：旧版有 `<2MB 一律跳过` 的硬门槛，但 Unity / MonoGame / XNA 类小游戏
+/// 主程序本身就很小（实测 Cuphead.exe 0.6MB、Stardew Valley.exe 0.2MB、
+/// DaveTheDiver.exe 0.9MB），全被跳过；反而会选中 4GB 的分卷安装包。
+/// 现在改为「垃圾词表过滤 + 与目录名同名优先 + 体积兜底」，不再按绝对体积卡门槛。
 pub fn detect_main_exe(dir: &Path) -> Option<String> {
     let entries = fs::read_dir(dir).ok()?;
-    let mut best: Option<(String, u64, u32)> = None; // path, size, score
+    let dir_name = dir.file_name().and_then(|x| x.to_str()).unwrap_or("").to_lowercase();
+    // 目录名归一化：只留字母数字，便于与 exe 名比对（"Stardew Valley" → "stardewvalley"）
+    let dir_key: String = dir_name.chars().filter(|c| c.is_alphanumeric()).collect();
+
+    let mut cands: Vec<(String, String, u64)> = Vec::new(); // (完整路径, 归一化名, 体积)
     for e in entries.flatten() {
         let p = e.path();
         if !p.is_file() { continue; }
         let ext = p.extension().and_then(|x| x.to_str()).unwrap_or("").to_lowercase();
         if ext != "exe" { continue; }
-        let name = p.file_stem().and_then(|x| x.to_str()).unwrap_or("");
-        if is_junk_exe(name) { continue; }
+        let stem = p.file_stem().and_then(|x| x.to_str()).unwrap_or("");
+        if is_junk_exe(stem) { continue; }
+        let key: String = stem.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect();
         let size = fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
-        if size < 2 * 1024 * 1024 { continue; } // <2MB 多半不是主程序
-        let low = name.to_lowercase();
-        let mut score = 0u32;
-        if low.contains("game") || low.contains("launch") { score += 2; }
-        if !low.contains("crash") && !low.contains("error") { score += 1; }
-        if size > 20 * 1024 * 1024 { score += 2; }
-        let replace = match &best {
-            None => true,
-            Some((_, bs, bsc)) => score > *bsc || (score == *bsc && size > *bs),
-        };
-        if replace { best = Some((p.to_string_lossy().to_string(), size, score)); }
+        cands.push((p.to_string_lossy().to_string(), key, size));
     }
-    best.map(|(p, _, _)| p)
+    if cands.is_empty() { return None; }
+
+    // 1) 与目录同名 / 互相包含（Cuphead/Cuphead.exe、游戏名/游戏名.exe）
+    if !dir_key.is_empty() {
+        if let Some((p, _, _)) = cands.iter().find(|(_, k, _)| {
+            !k.is_empty() && (k == &dir_key || dir_key.contains(k.as_str()) || k.contains(&dir_key))
+        }) {
+            return Some(p.clone());
+        }
+    }
+    // 2) 名字像主程序（game / launch / main）
+    if let Some((p, _, _)) = cands.iter().find(|(_, k, _)| {
+        k.contains("game") || k.contains("launch") || k.ends_with("main")
+    }) {
+        return Some(p.clone());
+    }
+    // 3) 体积最大的非垃圾 exe
+    cands.sort_by(|a, b| b.2.cmp(&a.2));
+    Some(cands[0].0.clone())
 }
 
 /// 文件夹形式游戏的入口解析：精确文件名 → 扩展名 → 镜像 → 递归子目录（深度≤3）
@@ -234,5 +252,39 @@ mod tests {
         assert!(should_skip_file("UnityCrashHandler64.exe"));
         assert!(should_skip_file("v1.0.6.2087.part1.exe"));
         assert!(!should_skip_file("MyAwesomeGame.exe"));
+    }
+
+    /// 回归：真实用户目录里的主程序选择。
+    /// 反例（旧逻辑会选错或选不到）：
+    /// - Cuphead.exe 仅 0.6MB，旧版 <2MB 门槛直接跳过
+    /// - 潜水员戴夫目录里 UnityCrashHandler64.exe(1.5MB) 比主程序(0.9MB) 还大
+    /// - 茶杯头/BK01327 里的 CD.v1.3.4.part1.exe 有 4GB，是分卷安装包
+    #[test]
+    fn detect_main_exe_real_layout() {
+        let cases = [
+            (r"D:\点游\GAME\windows\分手厨房", "Overcooked2.exe"),
+            (r"D:\点游\GAME\windows\潜水员戴夫", "DaveTheDiver.exe"),
+            (r"D:\点游\GAME\windows\茶杯头", "Cuphead.exe"),
+            (r"D:\点游\GAME\windows\星露谷物语\Stardew Valley", "Stardew Valley.exe"),
+            (r"D:\点游\GAME\windows\塞尔达传说 时之笛\runtime", "hookshot.exe"),
+        ];
+        for (dir, want) in cases {
+            let p = Path::new(dir);
+            if !p.is_dir() { continue; }
+            let got = detect_main_exe(p);
+            assert_eq!(
+                got.as_deref().map(|s| Path::new(s).file_name().unwrap().to_string_lossy().to_string()),
+                Some(want.to_string()),
+                "目录 {} 应选中 {}，实际 {:?}", dir, want, got
+            );
+        }
+    }
+
+    /// 回归：分卷安装包目录不应识别出任何主程序
+    #[test]
+    fn part1_exe_dir_has_no_main_exe() {
+        let p = Path::new(r"D:\点游\GAME\windows\茶杯头\BK01327");
+        if !p.is_dir() { return; }
+        assert!(detect_main_exe(p).is_none(), "只含分卷安装包的目录不应产出游戏");
     }
 }
