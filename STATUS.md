@@ -15,7 +15,8 @@
 - 已重新生成 Tauri 前端产物（`--no-obf`，与上一版一致，未引入混淆依赖）、编译 exe（FileVersion 1.20.11）、打包发布。
 - ✅ v1.20.11 已发布：https://gitee.com/one1eno/dianyou/releases/tag/v1.20.11 （`dianyou-1.20.11-win64.zip` 86.8MB，单卷，匿名下载已验证）
 - update.json 按 v1.20.10 起的新约定跟随最新版（sha256/size 已回填真实值 `91016411` / `ec054558…`）。
-- ⚠️ 官网 `diangame.online` 源文件 `dianyou-site/` 的版本号已改，但**线上页面尚未重新部署**（需切到有 Cloudflare 权限的账号跑 `build/deploy-cf/deploy.sh`）。
+- ✅ 官网 `diangame.online` **已部署到 v1.20.11**（11-22 14:22 完成）：首页与 www 实测 HTTP 200、版本 v1.20.11，`update.json` 的 version/sha256/size 与真实包匹配。
+  - 部署脚本 `build/deploy-cf/deploy.sh` 已修正为 `--branch=main`（Production 环境绑定的是 main 分支，不是 master）；以后直接跑脚本即可更新正式域名，不要再踩「只传到预览别名」的坑。
 
 ---
 
