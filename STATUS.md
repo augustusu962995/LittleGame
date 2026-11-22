@@ -1,8 +1,24 @@
 # 点游 · 当前状态快照
 
-> 最后更新：2026-11-22 18:53
+> 最后更新：2026-11-22 21:35
 > 这份文件随源码一起推送到 Gitee。换设备/换 AI 后先看这里，再看 RUNBOOK.md。
 > **核实平台数据请以后台实际页面为准，不要用 AI 的记忆或截图 OCR 猜。**
+
+---
+
+## 🔧 2026-11-22 游戏全部无法启动 —— DETACHED_PROCESS 致命 bug（v1.20.15）
+
+- 用户现象：**所有平台游戏点了没反应/黑屏**。
+- 排查过程：单独跑 Ryujinx + Mario Kart 8 正常（日志有 Ptc Profiling 说明游戏真加载）；单独跑 RetroArch + FC 正常。→ 模拟器没问题，问题在启动方式。
+- **根因（实测铁证）**：`emulators.rs::launch()` 给子进程加了 `DETACHED_PROCESS (0x8)`，注释称「避免 .NET 模拟器 Console.Title 崩溃」，实际**恰好导致 Ryujinx（.NET 应用）CLR 直接崩溃**：
+  | 启动方式 | Ryujinx | RetroArch |
+  |---|---|---|
+  | DETACHED_PROCESS | ❌ 退出码 0xE0434352（.NET 未处理异常），零窗口 | ✅ 存活 |
+  | 普通 spawn | ✅ 5 秒出窗口「Ryujinx 1.1.1403」1100×666 | ✅ 存活 |
+- 修复 1：**移除 DETACHED_PROCESS**，不加任何 creation_flags（保留 stdout/stderr=null 防弹控制台）。
+- 修复 2：`force_immersive` 名单补上 `ryujinx` / `retroarch`。它们和 Qt 系一样是 SDL2+OpenGL/Vulkan 渲染，被 `SetParent` 变子窗口后渲染上下文失效 → 黑屏。原来只排除了 Qt 系，漏了这两个。
+- ✅ **v1.20.15 已发布**：https://gitee.com/one1eno/dianyou/releases/tag/v1.20.15；官网已同步 1.20.15；本地已更新到 1.20.15。
+- ⚠️ 环境变化记录：用户把 `D:\点游模拟器` 整个移动到了 `D:\点游\emulatorRoot\`（16 类模拟器齐全，prod.keys 在 Ryujinx/portable/system/prod.keys）。settings.json 的 `emulatorRoot` = `D:\点游\emulatorRoot`，检测结果正常。
 
 ---
 
