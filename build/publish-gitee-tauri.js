@@ -277,7 +277,7 @@ function pushCode(owner, repo) {
   if (!tryRun(['config', 'user.email'])) run(['config', 'user.email', owner + '@users.noreply.gitee.com']);
 
   const targets = ['.gitignore', 'package.json', 'package-lock.json', 'main', 'renderer', 'assets',
-    'tauri-app', 'build', 'test', 'dianyou-site', 'BUGS.md', 'TAURI迁移方案.md'].filter(
+    'tauri-app', 'build', 'test', 'dianyou-site', 'BUGS.md', 'TAURI迁移方案.md', 'README.md', 'STATUS.md'].filter(
     (p) => fs.existsSync(path.join(ROOT, p)));
   run(['add', '-A', '--', ...targets]);
   tryRun(['commit', '-m', `release ${version}`]);
