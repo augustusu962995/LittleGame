@@ -746,7 +746,7 @@ dependencies = [
 
 [[package]]
 name = "dianyou-tauri"
-version = "1.20.16"
+version = "1.20.17"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
