@@ -1439,20 +1439,27 @@ function openDetail(id) {
     if (r && r.ok) toast('已在文件夹中定位', 'ok');
     else toast((r && r.error) || '找不到游戏文件', 'err');
   };
-  // 自动识别的主程序不一定对：本地/Windows 游戏允许手动指定
-  const canPickExe = g.platform === 'windows' || g.external === 'local' || g.external === 'extra';
+  // 自动识别的启动程序不一定对：本地游戏、Windows 游戏、以及扫描进来的 ROM
+  // 都允许手动重选（比如把 DLC/补丁选成本体，或把压缩格式换成正确的 ROM）。
+  // 官方目录条目（catalog）没有真实文件，不给这两个按钮。
+  const isCatalog = g.sourceKey === 'catalog' || g.external === 'src:catalog';
+  const isRealFile = !!g.path || !!g.launchPath || !!g.entry;
+  const canPickExe = !isCatalog && isRealFile;
   $('detailPickExe').hidden = !canPickExe;
+  $('detailPickExe').textContent = g.platform === 'windows' ? '指定启动程序' : '重新选择 ROM';
   $('detailPickExe').onclick = async () => {
     const r = await api.game.pickExe(g.id);
     if (!r || !r.ok) return;
-    g.path = r.path;
-    $('detailPath').textContent = r.path;
-    toast('启动程序已更新', 'ok');
+    // 后端存的是 launchPath（重扫不会被冲掉），这里同步显示
+    g.launchPath = r.launchPath || r.path;
+    $('detailPath').textContent = g.launchPath || g.path;
+    toast('已换成你选的文件，重扫也不会被覆盖', 'ok');
   };
-  // 识别错的条目（比如把下载目录里的安装器当成游戏）可以删除，删前二次确认
-  const canRemove = g.external === 'local' || g.external === 'extra';
+  // 识别错的条目（DLC/补丁/安装器/压缩格式等）都能从库里移除，不动硬盘文件。
+  // 移除后会自动加进排除名单，重新扫描也不会复活。
+  const canRemove = !isCatalog && isRealFile;
   $('detailRemove').hidden = !canRemove;
-  $('detailRemove').title = '删除这个游戏（只从点游库里移除，不动硬盘文件）';
+  $('detailRemove').title = '从游戏库移除（只删条目，不动硬盘文件；重扫也不会再加回来）';
   $('detailRemove').onclick = () => removeGame(g.id);
   $('detailCoverBtn').onclick = async () => {
     const r = await api.game.pickCover(g.id);

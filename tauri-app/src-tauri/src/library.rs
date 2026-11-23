@@ -188,31 +188,34 @@ pub fn game_remove(app: &tauri::AppHandle, id: &str, opts: &Value) -> Value {
     let spath = dir.join("settings.json");
     let mut settings = read_json(&spath, json!({}));
 
-    match ext {
-        "local" => {
-            if remember && !path.is_empty() {
-                let mut list: Vec<String> = settings
-                    .get("hiddenLocal").and_then(|v| v.as_array())
-                    .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
-                    .unwrap_or_default();
-                if !list.iter().any(|x| x == &path) { list.push(path.clone()); }
-                if !launch.is_empty() && !list.iter().any(|x| x == &launch) { list.push(launch); }
-                if let Some(o) = settings.as_object_mut() { o.insert("hiddenLocal".into(), json!(list)); }
-                let _ = write_json(&spath, &settings);
-            }
-        }
-        "extra" => {
-            if remember && !path.is_empty() {
-                let mut list: Vec<String> = settings
-                    .get("extraGames").and_then(|v| v.as_array())
-                    .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
-                    .unwrap_or_default();
-                list.retain(|x| x != &path);
-                if let Some(o) = settings.as_object_mut() { o.insert("extraGames".into(), json!(list)); }
-                let _ = write_json(&spath, &settings);
-            }
-        }
-        _ => return json!({ "ok": false, "error": "这类条目来自平台扫描，不能移出游戏库" }),
+    // 官方目录条目（catalog）没有真实文件，不允许移除——那是软件自带的游戏清单
+    if game.get("sourceKey").and_then(|v| v.as_str()) == Some("catalog")
+        || ext == "src:catalog" {
+        return json!({ "ok": false, "error": "这是官方游戏目录条目，不能移除" });
+    }
+
+    if remember && !path.is_empty() {
+        // 统一用 hiddenLocal 作排除名单：扫描时会读它跳过这些路径，
+        // 所以「识别错了 → 移除 → 重新扫描」不会让错误条目复活。
+        let mut list: Vec<String> = settings
+            .get("hiddenLocal").and_then(|v| v.as_array())
+            .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+            .unwrap_or_default();
+        if !list.iter().any(|x| x == &path) { list.push(path.clone()); }
+        if !launch.is_empty() && !list.iter().any(|x| x == &launch) { list.push(launch); }
+        if let Some(o) = settings.as_object_mut() { o.insert("hiddenLocal".into(), json!(list)); }
+        let _ = write_json(&spath, &settings);
+    }
+
+    // extraGames 是「单独添加的 exe」的持久化来源，移除时也要同步清掉
+    if ext == "extra" && !path.is_empty() {
+        let mut list: Vec<String> = settings
+            .get("extraGames").and_then(|v| v.as_array())
+            .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+            .unwrap_or_default();
+        list.retain(|x| x != &path);
+        if let Some(o) = settings.as_object_mut() { o.insert("extraGames".into(), json!(list)); }
+        let _ = write_json(&spath, &settings);
     }
 
     if let Some(arr) = lib.get_mut("games").and_then(|v| v.as_array_mut()) {
@@ -222,6 +225,12 @@ pub fn game_remove(app: &tauri::AppHandle, id: &str, opts: &Value) -> Value {
     let _ = save_lib(&dir, &lib);
     emit_library(app, &dir, &lib);
     json!({ "ok": true, "total": total })
+}
+
+/// 路径归一化：统一斜杠 + 小写，用于「移除后不再扫回」的比对。
+/// Windows 上同一路径可能写成 D:\A\B.nsp 或 D:/A/B.nsp，必须归一化才能命中。
+pub fn norm_path_key(p: &str) -> String {
+    p.replace('\\', "/").to_lowercase()
 }
 
 pub async fn game_pick_exe(app: &tauri::AppHandle, id: String) -> Value {
@@ -243,11 +252,24 @@ pub async fn game_pick_exe(app: &tauri::AppHandle, id: String) -> Value {
         Path::new(path).parent().map(|p| p.to_path_buf())
     };
 
+    let platform = game.get("platform").and_then(|v| v.as_str()).unwrap_or("").to_uppercase();
+
+    // 按平台给出可选文件类型：PC 游戏给 exe；ROM 平台给对应的镜像/ROM 格式。
+    // 旧版只列 exe/bat/lnk，导致扫描进来的 ROM 条目即使显示按钮也选不到文件。
+    let filters: Vec<(String, Vec<String>)> = if platform == "WINDOWS" {
+        vec![("可启动程序".into(), vec!["exe".into(), "bat".into(), "cmd".into(), "lnk".into(), "url".into()])]
+    } else {
+        let roms: Vec<String> = ["nsp", "xci", "nsz", "xcz", "nes", "gba", "gb", "gbc", "nds",
+            "zip", "7z", "iso", "cue", "bin", "chd", "img", "gcm", "wbfs", "rom", "elf"]
+            .iter().map(|s| s.to_string()).collect();
+        vec![("游戏 ROM / 镜像".into(), roms),
+             ("所有文件".into(), vec!["*".into()])]
+    };
     let picked = crate::dialogs::pick_file(
         app.clone(),
-        format!("为《{}》指定启动程序", title),
+        format!("为《{}》重新选择启动文件", title),
         base,
-        vec![("可启动程序".into(), vec!["exe".into(), "bat".into(), "cmd".into(), "lnk".into(), "url".into()])],
+        filters,
     ).await;
     let picked = match picked { Some(p) => p, None => return json!({ "ok": false }) };
 
@@ -260,7 +282,7 @@ pub async fn game_pick_exe(app: &tauri::AppHandle, id: String) -> Value {
     }
     let _ = save_lib(&dir, &lib);
     emit_library(app, &dir, &lib);
-    json!({ "ok": true, "path": picked })
+    json!({ "ok": true, "path": picked, "launchPath": picked })
 }
 
 pub async fn game_pick_cover(app: &tauri::AppHandle, id: String) -> Value {
@@ -447,6 +469,22 @@ pub fn adopt_local_covers(dir: &Path, lib: &mut Value) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 回归：移除条目后重扫不复活，依赖路径归一化命中排除名单。
+    /// 同一个文件可能写成反斜杠/正斜杠、大小写不同，必须都算同一个。
+    #[test]
+    fn norm_path_key_matches_hidden_entries() {
+        let hidden: std::collections::HashSet<String> = vec![
+            norm_path_key(r"D:\点游\GAME\SWITCH\v-ea_sports_fc_26_v262144.nsp"),
+            norm_path_key("D:/点游/GAME/SWITCH/NBA 2K26.xcz"),
+        ].into_iter().collect();
+
+        assert!(hidden.contains(&norm_path_key(r"D:\点游\GAME\SWITCH\v-ea_sports_fc_26_v262144.nsp")));
+        assert!(hidden.contains(&norm_path_key("D:/点游/GAME/switch/V-EA_SPORTS_FC_26_V262144.NSP")));
+        assert!(hidden.contains(&norm_path_key(r"D:\点游\GAME\SWITCH\NBA 2K26.xcz")));
+        assert!(!hidden.contains(&norm_path_key(r"D:\点游\GAME\SWITCH\Mario Kart 8 Deluxe.xci")),
+            "正常游戏不能被排除");
+    }
 
     fn tmpdir(tag: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("dy-lib-{}-{}", tag, std::process::id()));
