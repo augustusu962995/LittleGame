@@ -7,9 +7,9 @@
     "修复：手柄连按 A/B 与 LB/RB 的去抖时间从 320/280 毫秒收紧到 200 毫秒，菜单里连续操作不再有迟滞感"
   ],
   "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.17/dianyou-1.20.17-win64.zip",
-  "size": 91016411,
+  "size": 91027667,
   "page": "https://gitee.com/one1eno/dianyou/releases",
   "name": "dianyou-1.20.17-win64.zip",
-  "sha256": "ec0545589ee617b7d9f90781d58078ce5c0c5eea6d321611a85e5b70dd9e5230",
+  "sha256": "a0161893e82e415492a5118568d4fb823fde914e227dc94e09e239109e99ffe9",
   "parts": []
 }
