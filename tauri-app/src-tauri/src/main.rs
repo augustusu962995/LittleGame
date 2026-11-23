@@ -248,6 +248,16 @@ fn library_scan(app: tauri::AppHandle) -> Value {
         }
     }
 
+    // 用户手动移除过的路径：扫描时跳过，避免错误条目被重新扫回来
+    let hidden_paths: std::collections::HashSet<String> = {
+        let sp = dir.join("settings.json");
+        let ss = read_json(&sp, json!({}));
+        ss.get("hiddenLocal").and_then(|v| v.as_array())
+            .map(|a| a.iter().filter_map(|x| x.as_str())
+                .map(library::norm_path_key).collect())
+            .unwrap_or_default()
+    };
+
     let mut games: Vec<Value> = Vec::new();
     let mut seen = std::collections::HashSet::new();
     for root in &roots {
@@ -290,6 +300,15 @@ fn library_scan(app: tauri::AppHandle) -> Value {
                         None => continue,
                     }
                 } else { continue };
+
+                // 被用户移除过的文件/目录不再扫回来
+                let tnorm = library::norm_path_key(&target);
+                if hidden_paths.contains(&tnorm) { continue; }
+                // 目录形式：入口在被排除目录里也跳过
+                if full.is_dir() {
+                    let dnorm = library::norm_path_key(&full.to_string_lossy());
+                    if hidden_paths.contains(&dnorm) { continue; }
+                }
 
                 let k = format!("{}|{}", key, target.to_lowercase());
                 if seen.contains(&k) { continue; }
