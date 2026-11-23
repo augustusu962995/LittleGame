@@ -797,13 +797,18 @@ function renderShelf() {
   applyShelfBackdrop(picks.find((g) => g && g.coverUrl));
 }
 
+let _backdropTimer = 0;
 function applyShelfBackdrop(g) {
   const bd = $('backdropImg');
   if (!bd) return;
-  if (g && g.coverUrl) {
+  if (!g || !g.coverUrl) return;
+  // 连续移动焦点时，每移一格就换一张背景大图 = 每格一次解码 + 整屏重绘，
+  // 卡片多的时候肉眼可见地掉帧。这里等光标停稳再换，快速划过不切图。
+  clearTimeout(_backdropTimer);
+  _backdropTimer = setTimeout(() => {
     bd.style.backgroundImage = `url("${g.coverUrl}")`;
     bd.classList.add('on');
-  }
+  }, 120);
 }
 
 function shuffleFeature() {
@@ -1236,7 +1241,7 @@ function focusEl(el, instant) {
   // 鼠标点击/弹窗等场景仍保留平滑滚动。
   el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: instant ? 'auto' : 'smooth' });
   if (el.classList.contains('card')) {
-    setFocus(el.dataset.id, { silent: true });
+    setFocus(el.dataset.id, { silent: true, scroll: false });
     const g = state.games.find((x) => x.id === el.dataset.id);
     if (g) applyShelfBackdrop(g);
   }
@@ -1305,7 +1310,7 @@ function activateFocus() {
 }
 
 /* ---------------------------------------------------------- 焦点 */
-function setFocus(id, { silent = false } = {}) {
+function setFocus(id, { silent = false, scroll = true } = {}) {
   if (!id) return;
   const prev = document.querySelector('.card.is-focused');
   if (prev) prev.classList.remove('is-focused');
@@ -1313,7 +1318,9 @@ function setFocus(id, { silent = false } = {}) {
   const node = document.querySelector(`.card[data-id="${id}"]`);
   if (node) {
     node.classList.add('is-focused');
-    node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    // scroll=false 供 focusEl 使用：那边已经滚过一次（即时滚动），这里再用
+    // smooth 滚一次会和它打架，快速连按时表现为"滑一下又追一下"的粘滞。
+    if (scroll) node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
   // 展厅模式下，光标移到哪张卡，主视觉就跟着切到那款游戏
   const hall = $('hall');
@@ -3464,7 +3471,12 @@ function watchPadHome(pad) {
 
 function pollGamepad() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  const pad = [...pads].find((p) => p && p.connected);
+  // rAF 每帧都会走这里，别再每帧展开一次数组（避免持续分配垃圾对象）
+  let pad = null;
+  for (let i = 0; i < pads.length; i++) {
+    const p = pads[i];
+    if (p && p.connected) { pad = p; break; }
+  }
   // 连接/断开状态跟踪（断连由 gamepaddisconnected 事件提示，这里只管恢复）
   if (pad && !state.padConnected) {
     state.padConnected = true;
@@ -3511,7 +3523,7 @@ function pollGamepad() {
   else if (pressed(14) || lx < -dead) dir = 'left';
   else if (pressed(15) || lx > dead) dir = 'right';
   if (dir !== padState.dir) { padState.dir = dir; padState.held = 0; padState.last = 0; }
-  const repeat = padState.fastScroll ? 60 : (padState.held > 2 ? 100 : 260);
+  const repeat = padState.fastScroll ? 60 : (padState.held > 1 ? 95 : 210);
   if (dir && now - padState.last > repeat) {
     padState.last = now;
     padState.held += 1;
@@ -3521,8 +3533,8 @@ function pollGamepad() {
   }
 
   // LB / RB 切标签页，LT / RT 与右摇杆翻页
-  if (pressed(4) && once('lbLast', 280)) cycleTab(-1);
-  if (pressed(5) && once('rbLast', 280)) cycleTab(1);
+  if (pressed(4) && once('lbLast', 200)) cycleTab(-1);
+  if (pressed(5) && once('rbLast', 200)) cycleTab(1);
   if (pressed(6) && once('ltLast', 320)) scrollPage(-1);
   if (pressed(7) && once('rtLast', 320)) scrollPage(1);
   const ry = axis(3);
@@ -3554,13 +3566,13 @@ function pollGamepad() {
   if (confirmHeld > 500) padState.fastScroll = true;
   else if (!confirmDown) padState.fastScroll = false;
 
-  if (confirmDown && once('aLast', 320)) {
+  if (confirmDown && once('aLast', 200)) {
     // 卡片上按 A：先进详情，在详情里再按一次才是启动
     if (!activateFocus() && state.focusedId) openDetail(state.focusedId);
     rumble('click');
   }
   // B 短按=逐层返回；长按 600ms=直接回主页（Steam 大屏式）
-  if (cancelDown && once('bLast', 320) && cancelHeld < 600) goBack();
+  if (cancelDown && once('bLast', 220) && cancelHeld < 600) goBack();
   if (cancelHeld >= 600 && once('bHoldLast', 1200)) { goHome(); rumble('click'); }
   if (pressed(8) && once('backLast', 320)) goBack();
   if (pressed(9) && once('sLast', 400)) openSettings();
@@ -3746,7 +3758,19 @@ async function boot() {
   bindUi();
   updateClock();
   setInterval(updateClock, 15000);
-  setInterval(pollGamepad, 90);
+  // 手柄轮询改用 rAF（约 16ms 一帧）：原来 90ms 的定时器意味着按下到响应
+  // 最多要等 90ms，快速点按还会整帧漏读，手上就是"粘滞、按了不动"。
+  // 窗口不可见时 rAF 自动暂停，不空转耗电。
+  // 注意：这里必须 try/catch —— rAF 是自己续帧的，某一帧抛错就会永久停摆，
+  // 而原来的 setInterval 不会（单次异常下次照跑）。
+  (function padLoop() {
+    try {
+      pollGamepad();
+    } catch (e) {
+      /* 单帧异常不能停掉整个手柄轮询 */
+    }
+    requestAnimationFrame(padLoop);
+  })();
 
   if (lib.scannedAt) {
     setStatus(`${state.games.length} 个游戏 · 上次扫描 ${fmtDate(lib.scannedAt)}`);

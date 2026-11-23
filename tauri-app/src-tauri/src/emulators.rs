@@ -130,6 +130,97 @@ fn extname(p: &str) -> String {
     Path::new(p).extension().map(|x| format!(".{}", x.to_string_lossy()).to_lowercase()).unwrap_or_default()
 }
 
+/// 从 NSP(PFS0) 头部读出 title id —— 取 .tik / .cert 文件名的前 16 位十六进制。
+/// 只读文件头的几十 KB，不碰游戏数据，20GB 的包也是瞬间返回。
+fn nsp_title_id(path: &str) -> Option<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = std::fs::File::open(path).ok()?;
+    let mut hdr = [0u8; 16];
+    f.read_exact(&mut hdr).ok()?;
+    if &hdr[0..4] != b"PFS0" {
+        return None; // 不是标准 NSP
+    }
+    let count = u32::from_le_bytes([hdr[4], hdr[5], hdr[6], hdr[7]]) as usize;
+    let strsize = u32::from_le_bytes([hdr[8], hdr[9], hdr[10], hdr[11]]) as usize;
+    if count == 0 || count > 4096 || strsize == 0 || strsize > (1 << 20) {
+        return None;
+    }
+    f.seek(SeekFrom::Start(16 + count as u64 * 0x18)).ok()?;
+    let mut tab = vec![0u8; strsize];
+    f.read_exact(&mut tab).ok()?;
+    for part in tab.split(|b| *b == 0) {
+        let s = match std::str::from_utf8(part) {
+            Ok(s) => s,
+            Err(_) => continue,
+        };
+        let lower = s.to_ascii_lowercase();
+        if !(lower.ends_with(".tik") || lower.ends_with(".cert")) {
+            continue;
+        }
+        let stem = s.split('.').next().unwrap_or("");
+        if stem.len() >= 16 && stem.as_bytes()[..16].iter().all(|c| c.is_ascii_hexdigit()) {
+            return Some(stem[..16].to_ascii_lowercase());
+        }
+    }
+    None
+}
+
+/// Switch 的 title id 约定：低 12 位 0x000 = 本体，0x800 = 更新补丁，其它 = DLC。
+fn switch_title_kind(tid: &str) -> &'static str {
+    if tid.len() < 16 {
+        return "unknown";
+    }
+    match &tid[13..16] {
+        "000" => "base",
+        "800" => "update",
+        _ => "dlc",
+    }
+}
+
+/// 启动前校验 Switch 游戏文件，返回 Some(人话原因) 表示这次不该启动。
+/// 只拦「必然失败」的情况：文件不存在、压缩格式、补丁包、DLC。
+fn validate_switch_target(path: &str, emu_key: &str) -> Option<String> {
+    if path.trim().is_empty() {
+        return Some("这条游戏没有指向任何文件。把游戏文件放进 SWITCH 目录后重新扫描一次。".to_string());
+    }
+    if !Path::new(path).is_file() {
+        return Some(format!("找不到游戏文件：{}", path));
+    }
+    let ext = extname(path);
+    if ext == ".nsz" || ext == ".xcz" {
+        let raw = if ext == ".nsz" { ".nsp" } else { ".xci" };
+        if emu_key == "ryujinx" {
+            return Some(format!(
+                "这是 {} 压缩格式，Ryujinx 读不了。两个办法：①到 设置 → 模拟器 把 Switch 换成 Eden；②先用 nsz 工具把它转成 {}。",
+                ext, raw
+            ));
+        }
+        if ext == ".nsz" {
+            // yuzu 系能读 xcz，但 solid 压缩的 nsz 必须先装进 NAND 才能从列表启动
+            return Some(
+                "这是 .nsz 压缩格式。yuzu 系模拟器要先在模拟器里用「文件 → 安装文件到 NAND」把它装进去，装完再从列表启动；或者先用 nsz 工具转成 .nsp。".to_string(),
+            );
+        }
+        return None;
+    }
+    if ext == ".nsp" {
+        if let Some(tid) = nsp_title_id(path) {
+            match switch_title_kind(&tid) {
+                "update" => {
+                    return Some(
+                        "这是游戏的更新补丁包，不是本体，任何模拟器都不能单独启动它。把游戏本体（.nsp/.xci）放进同一目录后重新扫描，点本体那条。".to_string(),
+                    )
+                }
+                "dlc" => {
+                    return Some("这是游戏的追加内容（DLC），不能单独启动。请启动同一个游戏的游戏本体。".to_string())
+                }
+                _ => {}
+            }
+        }
+    }
+    None
+}
+
 /// 生成 RetroArch 嵌入专用配置（只改窗口项，不动用户原配置）
 fn ensure_embed_config(ra_exe: &str) -> Option<String> {
     let dir = Path::new(ra_exe).parent()?;
@@ -298,6 +389,15 @@ pub fn build_launch(game: &Value, settings: &Value, platforms: &[Value]) -> Valu
             }
         }
     };
+    // Switch 系模拟器：开模拟器之前先验文件。不验的话会出现"模拟器正常打开、
+    // 再弹 RYU-0004 找不到游戏程序"这种用户完全看不懂的场面（补丁包、压缩格式、
+    // 文件被删都会这样）。这里只拦必然失败的情况，正常文件一律放行。
+    if matches!(emu_key.as_str(), "ryujinx" | "yuzu" | "eden" | "citron" | "sudachi" | "stormeden") {
+        if let Some(msg) = validate_switch_target(&path, &emu_key) {
+            return json!({"error": msg, "emulator": emu_key});
+        }
+    }
+
     let custom_args = settings.get("platformArgs").and_then(|v| v.get(pkey)).and_then(|v| v.as_str()).unwrap_or("");
     let available_cores: Vec<String> = settings.get("availableCores").and_then(|v| v.as_array())
         .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
@@ -495,13 +595,105 @@ mod tests {
 }
 
 #[cfg(test)]
+mod switch_validate_tests {
+    use super::*;
+    use std::io::Write;
+
+    /// 造一个最小 PFS0，字符串表里放指定文件名
+    fn fake_nsp(dir: &Path, name: &str, inner: &str) -> String {
+        let p = dir.join(name);
+        let mut names = inner.as_bytes().to_vec();
+        names.push(0);
+        let mut buf: Vec<u8> = Vec::new();
+        buf.extend_from_slice(b"PFS0");
+        buf.extend_from_slice(&1u32.to_le_bytes());
+        buf.extend_from_slice(&(names.len() as u32).to_le_bytes());
+        buf.extend_from_slice(&0u32.to_le_bytes());
+        // 一个 file entry：offset / size / stringOffset / reserved
+        buf.extend_from_slice(&0u64.to_le_bytes());
+        buf.extend_from_slice(&0u64.to_le_bytes());
+        buf.extend_from_slice(&0u32.to_le_bytes());
+        buf.extend_from_slice(&0u32.to_le_bytes());
+        buf.extend_from_slice(&names);
+        std::fs::File::create(&p).unwrap().write_all(&buf).unwrap();
+        p.to_string_lossy().to_string()
+    }
+
+    #[test]
+    fn test_switch_title_kind_boundaries() {
+        // 真实抓到的三条：EA FC 26 本体 / 补丁 / DLC
+        assert_eq!(switch_title_kind("01004ff021942000"), "base", "尾号 000 是本体");
+        assert_eq!(switch_title_kind("01004ff021942800"), "update", "尾号 800 是更新补丁");
+        assert_eq!(switch_title_kind("01004ff021943002"), "dlc", "尾号 002 是 DLC");
+        assert_eq!(switch_title_kind("0100cbf022e18800"), "update", "NBA 的补丁包同样是 800");
+    }
+
+    #[test]
+    fn test_nsp_title_id_reads_real_header() {
+        let dir = std::env::temp_dir().join("dianyou_nsp_hdr_test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = fake_nsp(&dir, "u.nsp", "01004ff0219428000000000000000012.tik");
+        assert_eq!(nsp_title_id(&p).as_deref(), Some("01004ff021942800"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_validate_rejects_update_only_nsp() {
+        let dir = std::env::temp_dir().join("dianyou_nsp_upd_test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = fake_nsp(&dir, "patch.nsp", "0100cbf022e188000000000000000012.cert");
+        let msg = validate_switch_target(&p, "ryujinx").expect("补丁包必须被拦下");
+        assert!(msg.contains("更新补丁"), "提示要说清是补丁包，实际: {}", msg);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_validate_allows_base_nsp() {
+        let dir = std::env::temp_dir().join("dianyou_nsp_base_test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = fake_nsp(&dir, "base.nsp", "01004ff0219420000000000000000012.tik");
+        assert!(validate_switch_target(&p, "ryujinx").is_none(), "本体必须放行");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_validate_compressed_formats() {
+        let dir = std::env::temp_dir().join("dianyou_nsz_test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let nsz = dir.join("g.nsz");
+        std::fs::write(&nsz, b"x").unwrap();
+        let nsz_s = nsz.to_string_lossy().to_string();
+        assert!(validate_switch_target(&nsz_s, "ryujinx").is_some(), "Ryujinx 读不了 nsz，要拦");
+        assert!(validate_switch_target(&nsz_s, "eden").is_some(), "solid nsz 在 yuzu 系要先装 NAND");
+        let xcz = dir.join("g.xcz");
+        std::fs::write(&xcz, b"x").unwrap();
+        let xcz_s = xcz.to_string_lossy().to_string();
+        assert!(validate_switch_target(&xcz_s, "ryujinx").is_some(), "Ryujinx 读不了 xcz，要拦");
+        assert!(validate_switch_target(&xcz_s, "eden").is_none(), "xcz 在 Eden 下应放行");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_validate_missing_file() {
+        assert!(validate_switch_target("", "ryujinx").is_some(), "空路径要拦");
+        assert!(validate_switch_target(r"D:\nope\nothere.nsp", "ryujinx").is_some(), "文件不存在要拦");
+    }
+}
+
+#[cfg(test)]
 mod emu_fallback_tests {
     use super::*;
 
     #[test]
     fn test_switch_launch_falls_back_to_discovered_ryujinx() {
         // 模拟用户环境：settings 里 emulatorRoot 空、detectedEmulators 空
-        let game = json!({"platform":"SWITCH","path":"D://点游//GAME//SWITCH//test.nsp","title":"测试游戏"});
+        // 注意：启动前校验要求文件真实存在，这里造一个临时文件（内容不是 PFS0，会被视为普通 nsp 放行）
+        let dir = std::env::temp_dir().join("dianyou_fallback_test");
+        let _ = std::fs::create_dir_all(&dir);
+        let rom = dir.join("test.nsp");
+        let _ = std::fs::write(&rom, b"not-a-real-nsp");
+        let rom_s = rom.to_string_lossy().to_string();
+        let game = json!({"platform":"SWITCH","path":rom_s,"title":"测试游戏"});
         let platforms_vec = vec![json!({"key":"SWITCH","label":"Switch","emulator":"ryujinx"})];
         let settings = json!({});
         let plan = build_launch(&game, &settings, &platforms_vec);
@@ -510,5 +702,6 @@ mod emu_fallback_tests {
             assert!(plan.get("kind").and_then(|v|v.as_str()) == Some("spawn"),
                 "应兜底找到 Ryujinx 并生成启动计划，实际: {}", plan);
         }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
