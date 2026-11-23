@@ -6,6 +6,26 @@
 
 ---
 
+## 🔧 2026-11-23 本地 ROM 识别错了删不掉 / 选不了正确文件（v1.20.18）
+
+- 用户诉求：本地下载的 DLC/补丁被识别成游戏、启动不了，「为什么不能删掉，然后自己选正确的 ROM」。
+- **根因（4 处叠加）**：
+  1. `renderer/app.js` 的 `canPickExe` / `canRemove` 判断条件是 `g.external === 'local' || 'extra'`，而**扫描进来的 ROM 条目 external 为空** → 「指定启动程序」「删除」按钮都不显示。
+  2. `library.rs::game_pick_exe` 的 `pick_file` 过滤器只有 `exe/bat/cmd/lnk/url`，**没有 ROM 格式** → 即使显示按钮也选不到 `.nsp/.xci`。
+  3. `library.rs::game_remove` 的 `match ext` 里 `_ => return Err("这类条目来自平台扫描，不能移出游戏库")` → 后端直接拒绝。
+  4. 没有「移除后不再扫回」的排除机制，删了也会被重扫复活。
+- 修复：
+  1. 按钮条件改为 `!isCatalog && isRealFile`（官方目录条目仍排除）；ROM 平台按钮文案改「重新选择 ROM」，Windows 仍「指定启动程序」。
+  2. `pick_file` 按平台给过滤器：Windows 给 exe 类，其它平台给 nsp/xci/nsz/xcz/nes/gba/zip/iso/cue/chd… 全 ROM 格式 + 「所有文件」兜底。`game_pick_exe` 返回值补 `launchPath`。
+  3. `game_remove` 改为：只拒绝 catalog 条目，其余真实条目一律允许移除；统一写入 `hiddenLocal` 排除名单。
+  4. `main.rs` 扫描循环读 `hiddenLocal`，命中就跳过（路径用 `library::norm_path_key` 统一斜杠+小写比对）。
+  5. 测试 `norm_path_key_matches_hidden_entries` 通过。
+- 数据修复：备份后移除 2 个 DLC 条目（`v-ea_sports_fc_26_v262144.nsp`、`v-nba_2k26_v196608.nsp`）并加入 hiddenLocal，SWITCH 真实条目 10→8，总条目 610→608。
+- ✅ **v1.20.18 已发布**：https://gitee.com/one1eno/dianyou/releases/tag/v1.20.18；官网同步到 1.20.18（首次验证 update.json 遇 CDN 短暂未刷新，重跑 sync-site.js 通过）；本地已更新。
+- 📌 用户现在可以对任意识别错的 ROM：详情页 →「重新选择 ROM」换成正确文件（存 launchPath，重扫不覆盖）；或「从游戏库移除」（只删条目不动硬盘文件，重扫不复活）。
+
+---
+
 ## 🔧 2026-11-23 手柄粘滞卡顿 + 启动报 RYU-0004（v1.20.17）
 
 - 用户现象：手柄操作「有粘滞感、卡顿」；点某个游戏弹「无法启动游戏 / RYU-0004」，看不懂。
