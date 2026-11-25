@@ -14,7 +14,8 @@
 - 本次已先跑 `node build/build-tauri-frontend.js --no-obf` 重新生成产物，再以 1.20.19 编译；exe FileVersion 已核验为 1.20.19。第一次增量编译链接失败（BUILD_EXIT=101），原样重跑一次通过，属偶发。
 - 本地实机验证：`D:\点游\点游.exe` 已替换为 1.20.19（旧版备份 `点游-1.20.18.exe`），启动后窗口正常出现且已全屏、首屏内容完整渲染，无「双击没反应」。
 - 同步修复官网：v1.20.18 发版时只改了 `update.json` 的 `version`，`notes` 与 `size`/`sha256` 还停在 1.20.17。本次 notes 已换成 1.20.19 的用户说明，`size`/`sha256` 用实际 zip 回填。
-- ✅ v1.20.19 已发布：https://gitee.com/one1eno/dianyou/releases/tag/v1.20.19 ；官网三处版本一致。
+- ⚠️ 发版时 Gitee 报「仓库附件配额 1 GB 已满」，zip 传不上去。经用户授权，**只删了 v1.20.8 / v1.20.9 / v1.20.10 三个旧 Release 的 win64.zip 附件**（约 260 MB），Release 页面与源码 tag 均保留，其余版本未动；随后重试上传成功。
+- ✅ v1.20.19 已发布：https://gitee.com/one1eno/dianyou/releases/tag/v1.20.19 ；zip 91030398 字节，sha256 `63abeb2e…`；官网三处版本一致，附件已验证可匿名下载。
 - 📌 待用户体感验收：窗口出现时机（目标约 1.7 秒）以用户上手为准；若出现「等超过 3 秒没窗口」，按交接文档 D8 立即回滚 `visible:false`。
 
 ---

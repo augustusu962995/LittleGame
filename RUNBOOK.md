@@ -39,6 +39,8 @@
 | 单独打包 | `node build/make-share-tauri.js <版本号>` → `build/share/点游/` |
 | 编译 exe | `tauri-app/build_release.bat`（产物 `tauri-app/src-tauri/target/release/dianyou-tauri.exe`） |
 
+**⚠️ Gitee 仓库附件总配额 1 GB（2026-11-25 实测）**：旧 Release 的 zip 累积满后，上传新包会报「文件大小已超出仓库附件配额：1 GB」，但 Release 本身会先被创建（变成只有源码归档的空壳）。处理办法：先问用户，再只删最旧 Release 的 `*-win64.zip` 附件（Release 与 tag 保留），然后带 `--skip-build --no-push` 重跑发版脚本。附件管理 API：`GET /repos/{owner}/{repo}/releases/{release_id}/attach_files` 列出（含 id/size），`DELETE /repos/{owner}/{repo}/releases/{release_id}/attach_files/{asset_id}` 删除。2026-11-25 已删 v1.20.8~v1.20.10 的 zip 腾出约 260 MB。
+
 **关键：前端 `tauri-app/frontend/` 被 gitignore，是构建产物。**
 新设备 clone 后要先生成再编译：
 
