@@ -1,8 +1,21 @@
 # 点游 · 当前状态快照
 
-> 最后更新：2026-11-23 19:50
+> 最后更新：2026-11-25 22:25
 > 这份文件随源码一起推送到 Gitee。换设备/换 AI 后先看这里，再看 RUNBOOK.md。
 > **核实平台数据请以后台实际页面为准，不要用 AI 的记忆或截图 OCR 猜。**
+
+---
+
+## 🔧 2026-11-25 启动先闪空白小窗（v1.20.19）
+
+- 用户现象：双击点游后先闪一个空白小窗，再跳成全屏，观感差。
+- 修复：`tauri.conf.json` 主窗口 `visible:false`；新增 `window_ready` 命令（`set_fullscreen(true)` + `show()` + `set_focus()`）；`renderer/app.js` 首屏 1650ms 后调用 `api.windowReady()`；`bootFallback`（5500ms）也调一次；Rust 启动处另起线程 **5 秒兜底强制显示**，避免首屏 JS 报错时「双击没反应」。
+- 重要坑：交接文档里的校验命令 `grep -c window_ready tauri-app/frontend/app.js` 是错的——前端源码调用的是 `api.windowReady()`，`window_ready` 只出现在桥接层。正确判据：`frontend/app.js` 含 `windowReady`（2 处）、`frontend/tauri-bridge.js` 含 `windowReady` + `window_ready`。
+- 本次已先跑 `node build/build-tauri-frontend.js --no-obf` 重新生成产物，再以 1.20.19 编译；exe FileVersion 已核验为 1.20.19。第一次增量编译链接失败（BUILD_EXIT=101），原样重跑一次通过，属偶发。
+- 本地实机验证：`D:\点游\点游.exe` 已替换为 1.20.19（旧版备份 `点游-1.20.18.exe`），启动后窗口正常出现且已全屏、首屏内容完整渲染，无「双击没反应」。
+- 同步修复官网：v1.20.18 发版时只改了 `update.json` 的 `version`，`notes` 与 `size`/`sha256` 还停在 1.20.17。本次 notes 已换成 1.20.19 的用户说明，`size`/`sha256` 用实际 zip 回填。
+- ✅ v1.20.19 已发布：https://gitee.com/one1eno/dianyou/releases/tag/v1.20.19 ；官网三处版本一致。
+- 📌 待用户体感验收：窗口出现时机（目标约 1.7 秒）以用户上手为准；若出现「等超过 3 秒没窗口」，按交接文档 D8 立即回滚 `visible:false`。
 
 ---
 
