@@ -3976,6 +3976,8 @@ async function boot() {
     // 海报漫游：绑定空闲检测并启动首次 60 秒倒计时
     bindScreenSaver();
     ssKickSchedule();
+    // 首屏就绪：通知 Rust 显示窗口（窗口初始隐藏，避免闪空白小窗）
+    if (api.windowReady) api.windowReady().catch(() => {});
   }, 1650);
 }
 
@@ -3997,6 +3999,8 @@ const bootFallback = setTimeout(() => {
   const a = document.getElementById('app');
   if (b) b.classList.add('done');
   if (a) a.classList.remove('is-hidden');
+  // 兜底也要显示窗口，否则首屏卡住时用户会看到「双击没反应」
+  if (api.windowReady) api.windowReady().catch(() => {});
 }, 5500);
 
 boot();

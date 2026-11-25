@@ -549,6 +549,17 @@ fn game_remove(app: tauri::AppHandle, id: String, opts: Option<Value>) -> Value 
     library::game_remove(&app, &id, &opts.unwrap_or(json!({})))
 }
 
+/// 前端首屏渲染完成后调用：此时再显示主窗口，避免启动瞬间闪一个空白小窗。
+#[tauri::command]
+fn window_ready(app: tauri::AppHandle) -> Value {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.set_fullscreen(true);
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+    json!({ "ok": true })
+}
+
 #[tauri::command]
 async fn game_pick_exe(app: tauri::AppHandle, id: String) -> Value {
     library::game_pick_exe(&app, id).await
@@ -958,7 +969,7 @@ fn main() {
         .plugin(tauri_plugin_shell::init())
         .invoke_handler(tauri::generate_handler![
             app_info, library_get, settings_save, license_status,
-            window_action, window_state, dialog_pick_folder,
+            window_ready, window_action, window_state, dialog_pick_folder,
             library_scan, library_update, library_rename_batch, library_hanhua,
             game_launch, game_reveal, game_pick_exe, game_remove, game_pick_cover,
             game_host_back, game_host_pop, game_host_state,
@@ -993,8 +1004,23 @@ fn main() {
                     }
                 }
             }
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.show();
+            // 窗口在 tauri.conf.json 里 initial hidden（visible:false）。
+            // 等前端首屏渲染完成后调用 window_ready 命令再 show，
+            // 避免「先闪一个空白小窗口、再进入全屏」的观感问题。
+            // 保险：万一首屏 JS 整体报错、ready 没发出来，5 秒后强制显示，
+            // 否则用户会以为「双击没反应」。
+            {
+                let h = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(5));
+                    if let Some(w) = h.get_webview_window("main") {
+                        if !w.is_visible().unwrap_or(false) {
+                            let _ = w.set_fullscreen(true);
+                            let _ = w.show();
+                            let _ = w.set_focus();
+                        }
+                    }
+                });
             }
             // 启动后台增强链（对齐 Electron）：延迟执行、不阻塞界面。
             // 空库先扫描；否则后台补封面/元数据/官方目录。全部用 clone 的 handle，

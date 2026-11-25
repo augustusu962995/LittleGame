@@ -55,6 +55,7 @@ const decorateLib = (lib) => lib;
 
 window.dianyou = {
   info: () => call('app_info'),
+  windowReady: () => call('window_ready'),
 
   library: {
     get: () => call('library_get').then(decorateLib),
