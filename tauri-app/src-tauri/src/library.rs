@@ -233,6 +233,63 @@ pub fn norm_path_key(p: &str) -> String {
     p.replace('\\', "/").to_lowercase()
 }
 
+/// 换机 / 换盘后修路径。
+///
+/// library.json 里的 `path` / `launchPath` 是绝对路径（例如 `D:\点游\GAME\FC\x.zip`）。
+/// 用户把整个点游目录解压到别的盘后，这些路径全部失效：列表能显示，但点开就报找不到文件。
+///
+/// 这里在启动后跑一次：只要原路径不存在，就把 `GAME\` 或 `emulatorRoot\` 之后的那段
+/// 重新拼到当前安装目录上。命中就就地改掉并回写。
+///
+/// **只改路径，不动 id**。id 是 `md5(external|path)`，改了就会让收藏、游玩时长、
+/// 自定义封面这些按 id 关联的数据全部对不上。路径只是「去哪找文件」，主键必须稳定。
+pub fn rebase_paths(dir: &Path, install: &Path) -> Result<usize, String> {
+    if !install.exists() {
+        return Ok(0);
+    }
+    let mut lib = load_lib(dir);
+    let mut fixed = 0usize;
+    let games = match lib.get_mut("games").and_then(|v| v.as_array_mut()) {
+        Some(a) => a,
+        None => return Ok(0),
+    };
+    for g in games.iter_mut() {
+        let obj = match g.as_object_mut() {
+            Some(o) => o,
+            None => continue,
+        };
+        for key in ["path", "launchPath"] {
+            let cur = match obj.get(key).and_then(|v| v.as_str()) {
+                Some(s) => s.to_string(),
+                None => continue,
+            };
+            if cur.is_empty() || Path::new(&cur).exists() {
+                continue;
+            }
+            let lower = cur.to_lowercase();
+            let mut hit: Option<PathBuf> = None;
+            for marker in ["\\game\\", "\\emulatorroot\\"] {
+                if let Some(idx) = lower.find(marker) {
+                    let rest = &cur[idx + 1..]; // "GAME\FC\xxx.zip"
+                    let cand = install.join(rest);
+                    if cand.exists() {
+                        hit = Some(cand);
+                    }
+                    break;
+                }
+            }
+            if let Some(cand) = hit {
+                obj.insert(key.to_string(), json!(cand.to_string_lossy().to_string()));
+                fixed += 1;
+            }
+        }
+    }
+    if fixed > 0 {
+        save_lib(dir, &lib)?;
+    }
+    Ok(fixed)
+}
+
 pub async fn game_pick_exe(app: &tauri::AppHandle, id: String) -> Value {
     let dir = data_dir(app);
     let lib = load_lib(&dir);
@@ -491,6 +548,57 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    /// 换盘后路径自动迁移：原路径不存在 → 拼到新安装目录；id 必须保持不变。
+    #[test]
+    fn rebase_paths_moves_to_new_install_dir_keeping_id() {
+        let data = tmpdir("rebase-data");
+        let inst = tmpdir("rebase-inst");
+        // 新安装目录下真实存在一个游戏文件
+        let game_dir = inst.join("GAME").join("FC");
+        fs::create_dir_all(&game_dir).unwrap();
+        let real = game_dir.join("Contra.zip");
+        fs::write(&real, b"x").unwrap();
+
+        let lib = json!({
+            "version": 1, "scannedAt": 1,
+            "games": [
+                // 旧机器路径，本机不存在
+                {"id":"keepme","title":"魂斗罗","platform":"FC",
+                 "path":"Z:\\nowhere\\点游\\GAME\\FC\\Contra.zip","favorite":true,"hidden":false},
+                // 已经正确的路径，不该被动
+                {"id":"already","title":"马里奥","platform":"FC",
+                 "path": real.to_string_lossy(),"favorite":false,"hidden":false}
+            ]
+        });
+        fs::write(data.join("library.json"), serde_json::to_string(&lib).unwrap()).unwrap();
+
+        let n = rebase_paths(&data, &inst).unwrap();
+        assert_eq!(n, 1, "只应修正失效的那一条");
+
+        let after = load_lib(&data);
+        let games = after.get("games").and_then(|v| v.as_array()).unwrap();
+        let fixed = games.iter().find(|g| g.get("id").and_then(|x| x.as_str()) == Some("keepme")).unwrap();
+        assert_eq!(fixed.get("path").and_then(|x| x.as_str()).unwrap(), real.to_string_lossy());
+        assert_eq!(fixed.get("favorite").and_then(|x| x.as_bool()), Some(true), "收藏必须跟着 id 保留");
+        assert_eq!(fixed.get("id").and_then(|x| x.as_str()), Some("keepme"), "id 不许改");
+    }
+
+    /// 路径里没有 GAME\ / emulatorRoot\ 段落时，不能瞎拼。
+    #[test]
+    fn rebase_paths_ignores_unrelated_paths() {
+        let data = tmpdir("rebase-data2");
+        let inst = tmpdir("rebase-inst2");
+        let lib = json!({
+            "version": 1, "games": [
+                {"id":"x","title":"别的","platform":"windows","path":"Z:\\other\\a.exe"}
+            ]
+        });
+        fs::write(data.join("library.json"), serde_json::to_string(&lib).unwrap()).unwrap();
+        assert_eq!(rebase_paths(&data, &inst).unwrap(), 0);
+        let after = load_lib(&data);
+        assert_eq!(after["games"][0]["path"].as_str().unwrap(), "Z:\\other\\a.exe");
     }
 
     fn seed(dir: &Path) {

@@ -174,6 +174,19 @@ fn app_info(app: tauri::AppHandle) -> Value {
 #[tauri::command]
 fn library_get(app: tauri::AppHandle) -> Value {
     let dir = data_dir(&app);
+    // 换盘/换机后修一次绝对路径（原路径不存在 → 按 GAME\ 之后的部分重新拼到安装目录）。
+    // 只在首次进入时跑，254 条 exists 检查足够快，但没必要每次刷新都做。
+    static REBASED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if !REBASED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        if let Ok(r) = app.path().resource_dir() {
+            let inst = plain_path(r);
+            match library::rebase_paths(&dir, &inst) {
+                Ok(0) => {}
+                Ok(n) => eprintln!("[dianyou] 路径迁移：修正 {n} 条（安装目录 {}）", inst.display()),
+                Err(e) => eprintln!("[dianyou] 路径迁移失败：{e}"),
+            }
+        }
+    }
     let settings = read_json(&dir.join("settings.json"), json!({}));
     let catalog_on = settings
         .get("catalogEnabled")
