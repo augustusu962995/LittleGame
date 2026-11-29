@@ -1,6 +1,6 @@
 # 点游 · 当前状态快照
 
-> 最后更新：2026-11-25 22:25
+> 最后更新：2026-11-29 20:50
 > 这份文件随源码一起推送到 Gitee。换设备/换 AI 后先看这里，再看 RUNBOOK.md。
 > **核实平台数据请以后台实际页面为准，不要用 AI 的记忆或截图 OCR 猜。**
 
@@ -17,6 +17,31 @@
 - ⚠️ 发版时 Gitee 报「仓库附件配额 1 GB 已满」，zip 传不上去。经用户授权，**只删了 v1.20.8 / v1.20.9 / v1.20.10 三个旧 Release 的 win64.zip 附件**（约 260 MB），Release 页面与源码 tag 均保留，其余版本未动；随后重试上传成功。
 - ✅ v1.20.19 已发布：https://gitee.com/one1eno/dianyou/releases/tag/v1.20.19 ；zip 91030398 字节，sha256 `63abeb2e…`；官网三处版本一致，附件已验证可匿名下载。
 - 📌 待用户体感验收：窗口出现时机（目标约 1.7 秒）以用户上手为准；若出现「等超过 3 秒没窗口」，按交接文档 D8 立即回滚 `visible:false`。
+
+---
+
+## 🔧 2026-11-29 换盘后游戏全部点不开 / 路径写死（v1.20.20）
+
+- 用户场景：要把整个 `GAME` 目录打包发出去，用户下载点游后解压到**任意盘**再覆盖。怀疑换盘会失效。
+- **核实结论：确实会失效，而且是硬失效。**
+  - `library.json` 里 254 条游戏的 `path` / `launchPath` 存的是绝对路径 `D:\点游\GAME\FC\xxx.zip`。
+  - `settings.json` 的 `localFolders` / `hiddenLocal` / `extraGames` / `emulatorRoot` 同样是绝对路径。
+  - 换到 `E:\Games\点游` 后：列表照常显示（标题封面都在，因为只按 id 取），**点任何一个都报找不到文件**。
+  - 重新扫描能救回来，但 `id = md5(external|小写路径)`，路径一变 id 就变 → **收藏、游玩时长、自定义封面全部对不上**。
+- 修复：`library.rs::rebase_paths(dir, install)`
+  - 逐条检查 `path` / `launchPath`，**原路径存在就跳过**（不动正常数据）。
+  - 不存在时，从路径里找 `\GAME\` 或 `\emulatorRoot\` 这一段，把后面的部分拼到当前安装目录上；命中就改。
+  - **只改路径，不动 id** —— 主键稳定，收藏/时长/封面全部保留。
+  - 修完就地回写 `library.json`。
+  - 调用点：`main.rs::library_get`，用 `AtomicBool` 保证每次启动只跑一次（254 次 exists 很快，但没必要每次刷新页面都做）。
+  - 日志：`[dianyou] 路径迁移：修正 N 条（安装目录 X）`。
+- 测试：新增 2 个单测，`cargo test rebase_paths` 全部通过
+  - `rebase_paths_moves_to_new_install_dir_keeping_id`：旧路径失效 → 修正为新安装目录；**id 不变、favorite 保留**。
+  - `rebase_paths_ignores_unrelated_paths`：路径里没有 `GAME\` 段落的（比如 `Z:\other\a.exe`）不许瞎拼。
+- ✅ **v1.20.20 已发布**：https://gitee.com/one1eno/dianyou/releases/tag/v1.20.20；官网三处 1.20.20；update.json 的 size/sha256 已回填实际值（91032003 / `b9bc60d7…`）；本地 `D:\点游\点游.exe` 已更新，旧版移入 `D:\点游退役文件`。
+- 仍未解决（已知边界）：
+  - `settings.json` 的 `localFolders` 没做迁移。用户换盘后如果还想「扫描本地文件夹」，需要在设置里重新指一次目录。
+  - 模拟器路径靠 `discover_emulator_root` 自己找，换盘后若找不到，需在设置里重指。
 
 ---
 
