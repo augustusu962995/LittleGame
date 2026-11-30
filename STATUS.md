@@ -1,8 +1,22 @@
 # 点游 · 当前状态快照
 
-> 最后更新：2026-11-29 20:50
-> 这份文件随源码一起推送到 Gitee。换设备/换 AI 后先看这里，再看 RUNBOOK.md。
-> **核实平台数据请以后台实际页面为准，不要用 AI 的记忆或截图 OCR 猜。**
+> 最后更新：2026-11-30 18:40
+
+---
+
+## 🔧 2026-11-30 苹果设计风格 UI（v1.20.21）
+
+- 用户要求：「更新软件 UI 界面，设计理念抄袭苹果设计」——按 Apple Human Interface Guidelines 改造界面观感。
+- 做法：在 `renderer/styles.css` **末尾追加 117 行苹果风格覆盖层**（只覆盖变量与关键选择器，不改 HTML 结构，整段删除即可回退）：
+  - 字体栈改为 `-apple-system / SF Pro / PingFang SC`
+  - 主色变量 `--gold` 从金色 `#66c0f4` 改为 **Apple Blue `#0a84ff`**（176 处引用自动跟随）
+  - 圆角加大（`--radius: 22px`、卡片 16→18px、按钮 12px）
+  - 标题栏/侧栏/弹层加 `backdrop-filter: saturate(180%) blur(20~30px)` 毛玻璃
+  - 缓动改苹果弹簧式 `cubic-bezier(0.32, 0.72, 0, 1)`
+  - 按钮/卡片加细腻高光与柔和阴影；窗口关闭键悬停改 macOS 红 `#ff5f57`
+- 同时确认：闪窗修复（v1.20.19 的 `window_ready` + `visible:false`）代码仍在，本版一并带上。
+- ✅ **v1.20.21 已发布**：https://gitee.com/one1eno/dianyou/releases/tag/v1.20.21；官网同步到 1.20.21；本地 `D:\点游` 已更新。
+- 备注：Style 是编译期嵌入 exe 的（frontendDist），share 目录不单独放 css；exe 时间戳晚于样式即证明已包含。
 
 ---
 
