@@ -1017,24 +1017,10 @@ fn main() {
                     }
                 }
             }
-            // 窗口在 tauri.conf.json 里 initial hidden（visible:false）。
-            // 等前端首屏渲染完成后调用 window_ready 命令再 show，
-            // 避免「先闪一个空白小窗口、再进入全屏」的观感问题。
-            // 保险：万一首屏 JS 整体报错、ready 没发出来，5 秒后强制显示，
-            // 否则用户会以为「双击没反应」。
-            {
-                let h = app.handle().clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_secs(5));
-                    if let Some(w) = h.get_webview_window("main") {
-                        if !w.is_visible().unwrap_or(false) {
-                            let _ = w.set_fullscreen(true);
-                            let _ = w.show();
-                            let _ = w.set_focus();
-                        }
-                    }
-                });
-            }
+            // ⚠️ 2026-11-30 回退「窗口初始隐藏」方案：实测 visible:false + window_ready
+            // 会让窗口 10 秒后仍不显示（前端 ready 没触发、兜底线程也没生效），
+            // 用户双击完全没反应。已恢复窗口默认可见，宁可闪一下小窗也不能打不开。
+            // window_ready 命令保留（前端调用只是重复 show，无害）。
             // 启动后台增强链（对齐 Electron）：延迟执行、不阻塞界面。
             // 空库先扫描；否则后台补封面/元数据/官方目录。全部用 clone 的 handle，
             // 在独立线程里跑，命令内部各自有去重/缓存/限流。
