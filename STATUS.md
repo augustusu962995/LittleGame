@@ -1,6 +1,16 @@
 # 点游 · 当前状态快照
 
-> 最后更新：2026-11-30 18:40
+> 最后更新：2026-11-30 18:53
+
+---
+
+## 🔴 2026-11-30 紧急修复：v1.20.21 打不开（v1.20.22）
+
+- **严重回归**：v1.20.19 引入的「窗口初始隐藏（visible:false）+ window_ready 再 show」方案，实测在 v1.20.21 上**窗口 10 秒后仍不显示**（前端 `api.windowReady()` 未触发、Rust 的 5 秒兜底线程也没生效），用户双击软件完全没反应。诊断证据：`IsWindowVisible=0`，但窗口句柄存在、全屏尺寸 2560×1440、WebView2 进程在跑。
+- 修复：**回退窗口初始隐藏**——`tauri.conf.json` 移除 `visible:false`，`main.rs` 删掉 5 秒兜底线程（保留 `window_ready` 命令但前端调用只是重复 show，无害）。实测修复后 8 秒内窗口自动显示（可见、全屏）。
+- 代价：闪一下空白小窗的毛病可能回来，但「能打开」优先。
+- ✅ **v1.20.22 已发布**：https://gitee.com/one1eno/dianyou/releases/tag/v1.20.22；官网同步到 1.20.22；本地 `D:\点游` 已更新。
+- 📌 Gitee 附件配额又满（1GB）：发版时 zip 上传失败，删了 v1.20.8~v1.20.20 共 13 个旧 Release 腾空间后重传成功。元数据备份 `build/gitee-releases-backup-before-cleanup-1130.json`。
 
 ---
 
