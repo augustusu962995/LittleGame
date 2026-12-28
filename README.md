@@ -24,7 +24,7 @@
 
 | 版本 | 说明 | 链接 |
 |---|---|---|
-| **v1.20.23**（最新，免费开源版） | Windows 10/11 64 位，免安装，约 87 MB | [免费下载 zip](https://gitee.com/one1eno/dianyou/releases/download/v1.20.23/dianyou-1.20.23-win64.zip) |
+| **v1.20.23**（最新，免费开源版） | Windows 10/11 64 位，免安装，约 87 MB | [免费下载 zip](https://gitee.com/one1eno/dianyou/releases/download/v1.20.24/dianyou-1.20.24-win64.zip) |
 | 历史版本 | v1.18.5 ~ v1.20.6 | [全部 Release](https://gitee.com/one1eno/dianyou/releases) |
 | 使用说明 | 扫描、模拟器配置、手柄设置 | [查看](dianyou-site/downloads/使用说明.txt) |
 | 源码 | MIT 协议开源 | [GitHub](https://github.com/augustusu962995/LittleGame) / [Gitee](https://gitee.com/one1eno/dianyou) |
@@ -92,8 +92,8 @@
 npm install                                    # 仅安装前端生成所需依赖
 npm run build:frontend                         # 从 renderer/ 生成并混淆 tauri-app/frontend/
 tauri-app\build_release.bat                    # cargo build --release
-node build/make-share-tauri.js 1.20.23         # 生成 build/share/点游/
-py build/zip-share.py 1.20.23 D:/dianyou-1.20.23-win64.zip
+node build/make-share-tauri.js 1.20.24         # 生成 build/share/点游/
+py build/zip-share.py 1.20.24 D:/dianyou-1.20.24-win64.zip
 npm run test:smoke                             # 冒烟测试：无门禁、空库扫描、启动入口
 ```
 

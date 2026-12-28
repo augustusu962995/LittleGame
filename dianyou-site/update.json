@@ -1,15 +1,15 @@
 {
-  "version": "1.20.23",
+  "version": "1.20.24",
   "date": "2026-12-28",
   "notes": [
-    "免费开源版：彻底移除账号注册/登录、激活码、开码台服务端与文件完整性校验，解压双击即用，不联网也能玩本地游戏",
-    "设置 → 关于新增「赞助一下」与「开源仓库」入口；赞助完全自愿，不影响任何功能",
-    "自动更新覆盖安装时继续保护 GAME 与 data 目录，游戏 ROM 与存档不丢"
+    "修复发布包缺少 GAME/ 平台空目录的问题：解压后直接把 ROM 丢进对应平台即可，与「首次使用.txt」说明一致",
+    "清理为 Tauri 单一发行版：移除 Electron 主进程、历史发版脚本与旧测试，新增 Tauri 冒烟测试",
+    "开源仓库已重写历史，彻底移除商业版开码台与授权源码；免费开源、无需注册、无需激活"
   ],
-  "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.23/dianyou-1.20.23-win64.zip",
-  "size": 90976526,
+  "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.24/dianyou-1.20.24-win64.zip",
+  "size": 90978463,
   "page": "https://gitee.com/one1eno/dianyou/releases",
-  "name": "dianyou-1.20.23-win64.zip",
-  "sha256": "7a1fcfbb018503a48510f1f8bfc4968da1092a6874f6f858c2fc13ace9a2e92d",
+  "name": "dianyou-1.20.24-win64.zip",
+  "sha256": "ccef7fbfcefd8534b2f3f6e6d55ba7237a51bc1de00400163af8ab56a517284e",
   "parts": []
 }

@@ -1,7 +1,7 @@
 {
   "name": "littlegame",
   "productName": "点游",
-  "version": "1.20.23",
+  "version": "1.20.24",
   "description": "点游 LittleGame - 免费开源的一站式游戏前端（Tauri 版）",
   "license": "MIT",
   "private": true,
