@@ -188,13 +188,11 @@ function isDownloadedGame(g) {
 function ssViewAllowed() {
   if (!state.booted || state.busy || state.hosting || state.playingId) return false;
   if (!['home', 'all', 'recent', 'favorite', 'platform', 'platforms', 'local'].includes(state.view)) return false;
-  const overlays = ['settingsOverlay', 'detailOverlay', 'appidOverlay', 'renameOverlay', 'bulkOverlay', 'licGate', 'updateBox'];
+  const overlays = ['settingsOverlay', 'detailOverlay', 'appidOverlay', 'renameOverlay', 'bulkOverlay', 'updateBox'];
   for (const id of overlays) {
     const el = $(id);
     if (el && !el.hidden) return false;
   }
-  const gate = $('licGate');
-  if (gate && !gate.hidden) return false;
   const app = $('app');
   return !!(app && !app.classList.contains('is-hidden'));
 }
@@ -1591,14 +1589,6 @@ async function launchGame(id) {
     overlay.classList.add('hide');
     setTimeout(() => { overlay.hidden = true; state.busy = false; }, 450);
     toast(res.error || '启动失败', 'err');
-    // 后端授权二次校验拦下来的：重新拉一次授权状态，把门禁面板亮出来
-    if (res.licenseBlocked && api.license) {
-      try {
-        const st = await api.license.status();
-        licStatus = st;
-        if (st && st.mode !== 'licensed') showGate(st);
-      } catch { /* 拉不到状态就只保留提示 */ }
-    }
     return;
   }
 
@@ -1935,10 +1925,19 @@ async function downloadUpdate(r) {
     toast('下载失败：' + ((res && res.error) || '未知错误'), 'err');
     return;
   }
-  toast('已下载到「下载」文件夹');
+  // 下载完成 → 自动安装：只覆盖程序，GAME（ROM 库）和 data（游戏库/存档/封面）不会被动
+  toast('下载完成，正在自动安装…');
+  setUpdateBox('<p class="up-line">下载完成，正在自动安装新版本…</p>');
+  let ins = null;
+  try { ins = await api.update.install(res.path); } catch (e) { ins = { ok: false, error: e.message }; }
+  if (ins && ins.ok) {
+    setUpdateBox('<p class="up-line up-ok">安装完成，正在重启点游…</p>');
+    return; // 主进程会退出并由安装脚本重新拉起
+  }
+  // 自动安装失败：保留手动办法兜底
   setUpdateBox([
-    `<p class="up-line up-ok">已下载：${escapeHtml(res.name || '')}</p>`,
-    '<p class="up-line">解压后覆盖到原来那个文件夹就行，<b>data 目录别删</b>——游戏库、封面和存档都在里面。</p>',
+    `<p class="up-line up-err">自动安装失败：${escapeHtml((ins && ins.error) || '未知错误')}</p>`,
+    `<p class="up-line">已下载：${escapeHtml(res.name || '')}。可以手动解压覆盖到程序目录，别动 GAME 和 data。</p>`,
     '<div class="up-actions"><button class="btn primary small" id="upOpen">打开所在文件夹</button></div>'
   ].join(''));
   if ($('upOpen')) $('upOpen').addEventListener('click', () => api.app.openPath('downloads'));
@@ -3591,147 +3590,25 @@ function pollGamepad() {
 }
 
 /* ---------------------------------------------------------- 启动流程 */
-/* ---------------------------------------------------------- 授权门禁 */
-let licStatus = null;
-let licChipTimer = null;
+/* ---------------------------------------------------------- 免费开源版（无门禁） */
+let licStatus = { mode: 'licensed', free: true };
 
-function fmtRemaining(ms) {
-  if (ms <= 0) return '已结束';
-  const h = Math.floor(ms / 3600000);
-  const m = Math.floor((ms % 3600000) / 60000);
-  return h ? `${h} 小时 ${m} 分` : `${m} 分钟`;
-}
-
-function renderLicChip() {
-  const chip = $('licChip');
-  if (!licStatus || licStatus.mode !== 'trial') { chip.hidden = true; return; }
-  const left = licStatus.trialEndsAt - Date.now();
-  chip.hidden = false;
-  chip.classList.add('is-trial');
-  chip.textContent = `免费试用剩余 ${fmtRemaining(left)}`;
-}
-
-function showGate(st) {
-  const gate = $('licGate');
-  const regView = $('licRegView');
-  const loginView = $('licLoginView');
-  const actView = $('licActView');
-  gate.hidden = false;
-
-  // 文件校验失败：注册和激活都救不了，只能重装，别让用户白折腾
-  if (st.tamper) {
-    $('licTitle').textContent = '程序文件校验未通过';
-    $('licSub').textContent = '已停止所有功能，避免运行被改过的程序。';
-    $('licTamper').hidden = false;
-    $('licTamperMid').textContent = st.machineId || '机器码不可用';
-    regView.hidden = true;
-    loginView.hidden = true;
-    actView.hidden = true;
-    return;
-  }
-  $('licTamper').hidden = true;
-
-  const needReg = !st.email;
-  $('licTitle').textContent = st.offline ? '授权校验不可用'
-    : needReg ? '注册账号，开始 24 小时免费试用' : '免费试用已结束，请激活完整版';
-  $('licSub').textContent = st.offline
-    ? '读不到授权信息，请重启软件重试；若反复出现请联系 whywsmzj@qq.com。'
-    : needReg
-      ? '注册后可免费试用 24 小时；购买完整版后输入激活码永久解锁。'
-      : '软件已锁定。付款后把机器码发给 whywsmzj@qq.com 换取激活码，输入后永久解锁。';
-  regView.hidden = !needReg;
-  loginView.hidden = true;
-  actView.hidden = needReg;
-  if (!needReg) {
-    $('licEmailNow').textContent = st.email;
-    $('licRemaining').textContent = '0（已结束）';
-    $('licMid').textContent = st.machineId;
-  }
-}
-
-function hideGate() {
-  $('licGate').hidden = true;
-}
-
-function bindLicense() {
-  const st = licStatus;
-  // 拿不到授权状态一律锁定，绝不静默放行（防止替换主进程绕过门禁）
-  if (!st) { showGate({ email: null, machineId: '不可用', offline: true }); return; }
-  if (st.mode === 'licensed') { hideGate(); $('licChip').hidden = true; return; }
-  if (st.mode === 'trial') {
-    st.trialEndsAt = Date.now() + st.remainingMs;
-    hideGate();
-    renderLicChip();
-    clearInterval(licChipTimer);
-    licChipTimer = setInterval(renderLicChip, 30000);
-    return;
-  }
-  showGate(st);
-}
-
-async function refreshLicense() {
-  try {
-    const st = await api.license.status();
-    if (!st || !['licensed', 'trial', 'locked'].includes(st.mode)) throw new Error('授权状态无效');
-    licStatus = st;
-  } catch (err) {
-    licStatus = {
-      mode: 'locked', remainingMs: 0, trialMs: 24 * 3600 * 1000,
-      machineId: '不可用', email: null, licenseEmail: null, offline: true
-    };
-  }
-  bindLicense();
+function hideGate() {}
+function showGate() {}
+function bindLicense() {}
+function refreshLicense() {
+  licStatus = { mode: 'licensed', free: true };
 }
 
 function bindLicenseUi() {
-  $('licRegBtn').addEventListener('click', async () => {
-    const err = $('licRegErr');
-    err.textContent = '';
-    const r = await api.license.register($('licEmail').value.trim(), $('licPass').value);
-    if (!r.ok) { err.textContent = r.error || '注册失败'; return; }
-    toast('注册成功，24 小时免费试用已开始', 'ok');
-    await refreshLicense();
-  });
-  $('licToLogin').addEventListener('click', (e) => {
-    e.preventDefault();
-    $('licRegView').hidden = true;
-    $('licActView').hidden = true;
-    $('licLoginView').hidden = false;
-  });
-  $('licToReg').addEventListener('click', (e) => {
-    e.preventDefault();
-    $('licLoginView').hidden = true;
-    $('licRegView').hidden = false;
-  });
-  $('licLoginBtn').addEventListener('click', async () => {
-    const err = $('licLoginErr');
-    err.textContent = '';
-    try {
-      const r = await api.license.login($('licLoginEmail').value.trim(), $('licLoginPass').value);
-      if (!r.ok) { err.textContent = r.error || '登录失败'; return; }
-      toast('账号验证成功', 'ok');
-      await refreshLicense();
-      if (licStatus && licStatus.mode === 'locked' && !licStatus.offline) {
-        $('licActErr').textContent = '账号已验证，但 24 小时试用已结束，请激活完整版。';
-      }
-    } catch { err.textContent = '登录服务不可用，请重启软件'; }
-  });
-
-  $('licActBtn').addEventListener('click', async () => {
-    const err = $('licActErr');
-    err.textContent = '';
-    const code = $('licCode').value.trim();
-    if (!code) { err.textContent = '请先粘贴激活码'; return; }
-    const r = await api.license.activate(code);
-    if (!r.ok) { err.textContent = r.error || '激活失败'; return; }
-    toast('激活成功，感谢购买！', 'ok');
-    await refreshLicense();
-  });
-  $('licMidCopy').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($('licMid').textContent); toast('机器码已复制', 'ok'); }
-    catch { toast('复制失败，请手动选中复制', 'err'); }
-  });
-  if (api.license.onUpdated) api.license.onUpdated(() => refreshLicense());
+  const sponsor = $('btnSponsor');
+  if (sponsor && api.app && api.app.openSponsor) {
+    sponsor.addEventListener('click', () => api.app.openSponsor());
+  }
+  const repo = $('btnOpenRepo');
+  if (repo && api.app && api.app.openRepo) {
+    repo.addEventListener('click', () => api.app.openRepo());
+  }
 }
 
 async function boot() {
@@ -3752,11 +3629,9 @@ async function boot() {
   state.padHomeExit = info.settings.padHomeExit !== false;
   state.gameHints = info.settings.gameHints !== false;
 
-  // 授权检查：锁定状态下先展示门禁，阻断后续交互
-  if (api.license) {
-    bindLicenseUi();
-    await refreshLicense();
-  }
+  // 免费开源版：无授权门禁，仅绑定赞助与开源仓库入口
+  bindLicenseUi();
+  refreshLicense();
 
   const lib = await api.library.get();
   state.games = lib.games;

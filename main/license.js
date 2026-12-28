@@ -1,17 +1,15 @@
 'use strict';
 
 /**
- * 授权模块（v1.16）
+ * 免费开源版 · 授权兼容层
  * ------------------------------------------------------------------
- * 规则：
- *  · 首次使用必须注册账号（邮箱），注册后自动开始 24 小时免费试用；
- *  · 试用结束未激活 → 功能锁定，只能输入激活码；
- *  · 付款后把软件里显示的「机器码」发给作者邮箱，换取激活码；
- *  · 激活码 = base64url(载荷JSON) + '.' + base64url(Ed25519签名)，
- *    签名公钥内置、私钥只在作者手里，无法伪造；
- *  · 激活码绑定机器码 + 账号邮箱，换机需重新申请；
- *  · 试用起点分散保存在 3 个位置（数据文件 / 注册表 / 用户缓存目录），
- *    交叉取最早时间，重装或删文件不会重置试用。
+ * 点游自 v1.20.23 起完全免费、开源，无需注册、无需激活码、无试用期限，
+ * 赞助完全自愿（不赞助也能使用全部功能）。
+ *
+ * 这里保留旧版接口，仅用于：
+ *  · 兼容老用户本机已有的 license.key（不做任何清理，不影响使用）；
+ *  · 兼容 server/ 下历史授权服务端的回归测试。
+ * FREE_MODE=true 时所有门禁判定直接放行，不再写试用槽、不再联网复核。
  */
 
 const fs = require('fs');
@@ -19,6 +17,9 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const cloud = require('./cloud');
+
+/** 免费开源版：所有授权门禁一律放行 */
+const FREE_MODE = true;
 
 // Electron 用的是 BoringSSL，crypto.verify() 验 Ed25519 会直接返回 false，
 // 导致打包版永远判「未激活」。这里改用纯 JS 实现，签名与旧激活码完全兼容。
@@ -284,6 +285,7 @@ function verifyDetached(data, sig) {
  * 想绕过必须改签名校验本身，而它在字节码里。
  */
 function verifyNow(dataDir) {
+  if (FREE_MODE) return { ok: true, email: null };
   const st = state(dataDir);
   let code = null;
   let email = st.email;
@@ -361,6 +363,7 @@ function effectiveNow(st) {
 
 /** 心跳：持续记录最大已见时间，防止改系统时间绕过试用 */
 function touch(dataDir) {
+  if (FREE_MODE) return Date.now();
   const st = state(dataDir);
   const now = effectiveNow(st);
   if (now > (Number(st.lastSeen) || 0)) {
@@ -370,8 +373,9 @@ function touch(dataDir) {
   return now;
 }
 
-/** @returns {'licensed'|'trial'|'locked'} */
+/** @returns {'licensed'|'trial'|'locked'} 免费版恒为 licensed */
 function mode(dataDir) {
+  if (FREE_MODE) return 'licensed';
   // 测试用：本地开发验证 UI 时跳过试用锁（只在明确设置该变量时生效）
   if (process.env.DIANYOU_TEST_UI) return 'licensed';
   const st = state(dataDir);
@@ -382,6 +386,7 @@ function mode(dataDir) {
 }
 
 function remainingMs(dataDir) {
+  if (FREE_MODE) return 0;
   const st = state(dataDir);
   if (st.licensed || !st.firstRun) return 0;
   return Math.max(0, TRIAL_MS - (effectiveNow(st) - st.firstRun));
@@ -546,6 +551,7 @@ async function activate(dataDir, code) {
  * 连不上 → 什么都不做，绝不影响已激活用户。
  */
 async function revalidate(dataDir) {
+  if (FREE_MODE) return { ok: true, skipped: '免费版' };
   const sess = cloud.getSession(dataDir);
   if (!sess || !sess.token) return { ok: true, skipped: '未登录' };
   if (!verifyNow(dataDir).ok) return { ok: true, skipped: '本机未激活' };
@@ -569,6 +575,7 @@ async function revalidate(dataDir) {
 
 /** 换机恢复：账号买过，但本机没授权 → 自动补签 */
 async function restoreOnThisMachine(dataDir) {
+  if (FREE_MODE) return { ok: true, free: true };
   const sess = cloud.getSession(dataDir);
   if (!sess || !sess.token) return { ok: false, error: '请先登录账号' };
   try {
@@ -591,6 +598,6 @@ function cloudInfo(dataDir) {
 }
 
 module.exports = {
-  machineId, register, login, activate, touch, state, mode, remainingMs, TRIAL_MS,
+  FREE_MODE, machineId, register, login, activate, touch, state, mode, remainingMs, TRIAL_MS,
   verifyNow, verifyDetached, revalidate, restoreOnThisMachine, cloudInfo
 };

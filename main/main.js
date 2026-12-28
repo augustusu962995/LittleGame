@@ -3,6 +3,10 @@
 const { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, Menu, globalShortcut, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
+const zlib = require('zlib');
+const iconv = require('iconv-lite');
+const { spawn } = require('child_process');
 const https = require('https');
 const http = require('http');
 const { pathToFileURL } = require('url');
@@ -25,6 +29,7 @@ const emuperf = require('./emuperf');
 const { scanSourcesAsync } = require('./source-worker');
 const license = require('./license');
 const guard = require('./guard');
+const { extractZip, writeInstallPs, KEEP_DIRS: UPDATE_KEEP_DIRS } = require('./update');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'dyimg', privileges: { standard: true, secure: true, supportFetchAPI: true, bypassCSP: false } }
@@ -42,48 +47,12 @@ const installDir = app.isPackaged ? path.dirname(process.execPath) : path.join(_
 const dataDir = app.isPackaged ? path.join(installDir, 'data') : path.join(__dirname, '..', 'data');
 app.setPath('userData', path.join(dataDir, 'userdata'));
 
-// ---------------------------------------------------------------- 完整性守卫
-// 打包版启动时逐文件校验哈希（签名清单），失败直接进锁定态；开发版跳过。
-let guardBoot = { ok: true, reason: null };
-try {
-  // 注意：这里只看 app.isPackaged，不看 --dev。
-  // 否则加一个 --dev 参数就能跳过完整性校验，等于没有。
-  guardBoot = guard.init({ dev: !app.isPackaged });
-} catch (err) {
-  console.error('[guard] 初始化异常', err);
-  if (app.isPackaged) guardBoot = { ok: false, reason: 'guard-init' };
-}
-if (app.isPackaged && !guardBoot.ok) console.error('[guard] 完整性校验未通过：' + guardBoot.reason);
+// ---------------------------------------------------------------- 免费开源版
+// 无授权门禁、无完整性锁定：所有 IPC 直接放行，用户可自由修改与二次开发。
+try { guard.init({ dev: true }); } catch (err) { console.error('[guard] 初始化异常', err); }
 
-// ---------------------------------------------------------------- 全局授权门禁
-// 渲染层的全屏遮罩只挡鼠标，仍可能被从 devtools 直接调 IPC 绕过；
-// 这里在主进程统一拦截：locked 状态只放行「只读 / 账号 / 激活」白名单频道。
-const LOCKED_ALLOW = new Set([
-  'license:status', 'license:register', 'license:login', 'license:activate',
-  'license:cloud', 'license:restore',
-  'app:info', 'app:openPath', 'library:get', 'catalog:status', 'sources:status',
-  'perf:status', 'window:action', 'window:state', 'help:open', 'import:info',
-  'game:hostState', 'game:hostBack', 'game:hostPop', 'game:reveal',
-  'cheats:info', 'cheats:load', 'dialog:pickFolder', 'emulators:refresh',
-  'update:check', 'update:download', 'update:openPage'
-]);
-const rawIpcHandle = ipcMain.handle.bind(ipcMain);
-ipcMain.handle = (channel, listener) => rawIpcHandle(channel, (event, ...args) => {
-  if (!LOCKED_ALLOW.has(channel)) {
-    // 文件被改过时，连试用也不给：一律按锁定处理
-    const g = guard.verdict();
-    if (!g.ok) return { ok: false, locked: true, tamper: true, error: guard.message() };
-    try {
-      if (license.mode(dataDir) === 'locked') {
-        return { ok: false, locked: true, error: '试用已结束，请激活完整版后使用' };
-      }
-    } catch (err) {
-      // 授权模块异常时按锁定处理（失败即关闭，不放行）
-      return { ok: false, locked: true, error: '授权校验异常，请重启软件' };
-    }
-  }
-  return listener(event, ...args);
-});
+const SPONSOR_URL = 'https://diangame.online/#sponsor';
+const REPO_URL = 'https://github.com/one1eno/dianyou';
 
 const DEFAULT_GAME_ROOTS = ['D:\\wingamepros\\GAME'];
 const DEFAULT_EMULATOR_ROOT = 'D:\\wingamepros\\emulators';
@@ -1569,6 +1538,40 @@ ipcMain.handle('update:download', async (e, url, version, parts) => {
   }
 });
 
+// ---------------------------------------------------------------- 自动安装更新
+// 安装包 zip：顶层「点游/」，里面有 点游.exe / assets / resources，
+// 还带空的 GAME/ 平台目录和 data/ 默认数据。
+// 自动安装只覆盖「程序」：解压时就把 GAME/、data/ 整段跳过；
+// 之后 robocopy /E 只做覆盖与新增（不带 /MIR，不删目标里多余的文件），
+// 所以目标里的 GAME（ROM 库）和 data（游戏库/存档/封面）一个文件都不会动。
+// 解压与安装脚本在 ./update.js 里（纯 Node，可单测）。
+
+ipcMain.handle('update:install', async (e, zipPath) => {
+  try {
+    if (!zipPath || !fs.existsSync(zipPath)) return { ok: false, error: '找不到安装包，请重新下载' };
+    const staging = path.join(os.tmpdir(), 'dianyou-update-' + Date.now());
+    fs.mkdirSync(staging, { recursive: true });
+    const r = extractZip(zipPath, staging, UPDATE_KEEP_DIRS);
+    if (!fs.existsSync(path.join(staging, '点游.exe'))) {
+      try { fs.rmSync(staging, { recursive: true, force: true }); } catch { /* noop */ }
+      return { ok: false, error: '安装包里没有 点游.exe，已放弃自动安装' };
+    }
+    // 运行中的 exe 不能自己覆盖自己：交给独立的 PowerShell，
+    // 等点游退出后 robocopy 覆盖程序、再重新启动点游。
+    // 脚本写成带 BOM 的 .ps1 用 -File 跑，中文路径不会乱码。
+    const psFile = writeInstallPs(staging, installDir, '点游.exe');
+    const child = spawn('powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', psFile],
+      { detached: true, stdio: 'ignore', windowsHide: true });
+    child.unref();
+    // 稍等外部脚本接管，再退出点游（它才能覆盖 exe 并自动重启）
+    setTimeout(() => { app.quit(); }, 900);
+    return { ok: true, files: r.files, skipped: r.skipped };
+  } catch (err) {
+    return { ok: false, error: err.message || '自动安装失败' };
+  }
+});
+
 ipcMain.handle('app:info', () => {
   const s = settingsStore.data;
   return {
@@ -1582,37 +1585,24 @@ ipcMain.handle('app:info', () => {
     settings: publicSettings(),
     scannedAt: libraryStore.data.scannedAt,
     emulatorCount: Object.keys(s.detectedEmulators || {}).length,
-    sourceDefs: sources.SOURCES
+    sourceDefs: sources.SOURCES,
+    free: true,
+    sponsorUrl: SPONSOR_URL,
+    repoUrl: REPO_URL
   };
 });
 
-// ---------------------------------------------------------------- 授权（账号 / 试用 / 激活）
-function gate() {
-  // 测试用：跳过试用锁，只在明确设置该变量时生效（发布包不带此环境变量）
-  if (process.env.DIANYOU_TEST_UI) return null;
-  // 与 IPC 包装层重复判一次：包装层被改掉时这里仍然拦得住
-  if (!guard.verdict().ok) {
-    return { ok: false, locked: true, tamper: true, error: guard.message() };
-  }
-  const m = license.mode(dataDir);
-  if (m !== 'locked') return null;
-  return { ok: false, locked: true, error: '试用已结束，请注册账号并激活完整版' };
-}
+ipcMain.handle('app:openSponsor', () => shell.openExternal(SPONSOR_URL));
+ipcMain.handle('app:openRepo', () => shell.openExternal(REPO_URL));
 
-ipcMain.handle('license:status', () => {
-  try { license.touch(dataDir); } catch { /* noop */ }
-  const g = guard.verdict();
-  return {
-    mode: g.ok ? license.mode(dataDir) : 'locked',
-    remainingMs: g.ok ? license.remainingMs(dataDir) : 0,
-    trialMs: license.TRIAL_MS,
-    machineId: license.machineId(),
-    email: license.state(dataDir).email,
-    licenseEmail: license.state(dataDir).licenseEmail,
-    tamper: !g.ok,
-    blockReason: g.ok ? null : guard.message()
-  };
-});
+// ---------------------------------------------------------------- 免费版兼容接口
+function gate() { return null; }
+
+ipcMain.handle('license:status', () => ({
+  mode: 'licensed', free: true, remainingMs: 0, trialMs: 0,
+  machineId: license.machineId(), email: null, licenseEmail: null,
+  tamper: false, blockReason: null
+}));
 
 ipcMain.handle('license:register', async (e, { email, password } = {}) => {
   const r = await license.register(dataDir, email, password);
@@ -2439,34 +2429,9 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
-    // 授权心跳：持续记录最大已见时间，把系统时钟调回去也延长不了 24 小时试用
-    setInterval(() => { try { license.touch(dataDir); } catch { /* noop */ } }, 60000).unref();
-
     // 界面起来后预热 Steam 名称索引（解压 + 建表约 0.7 秒），
     // 等用户点「联网找封面」时就不用再等这一下
     setTimeout(() => { try { ensureAppList(); } catch { /* noop */ } }, 2500);
-
-    // 在线复核：已登录用户定期确认这台机器的授权仍然有效（退款/作废/解绑）
-    // 连不上就跳过——离线用户不受任何影响
-    const revalidateTick = async () => {
-      try {
-        const r = await license.revalidate(dataDir);
-        if (r && r.revoked) send('license:updated', { mode: license.mode(dataDir), revoked: true });
-      } catch { /* noop */ }
-    };
-    setTimeout(revalidateTick, 8000).unref();
-    setInterval(revalidateTick, 6 * 3600 * 1000).unref();
-
-    // 完整性巡检：随机间隔抽检，发现被改立刻通知界面锁定
-    guard.watch();
-    let tamperSent = false;
-    setInterval(() => {
-      const g = guard.verdict();
-      if (!g.ok && !tamperSent) {
-        tamperSent = true;
-        send('license:updated', { mode: 'locked', tamper: true });
-      }
-    }, 15000).unref();
     protocol.handle('dyimg', (request) => {
       try {
         const u = new URL(request.url);

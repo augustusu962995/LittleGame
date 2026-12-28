@@ -96,11 +96,14 @@ contextBridge.exposeInMainWorld('dianyou', {
     onUpdated: (cb) => on('metadata:updated', cb)
   },
   app: {
-    openPath: (which) => ipcRenderer.invoke('app:openPath', which)
+    openPath: (which) => ipcRenderer.invoke('app:openPath', which),
+    openSponsor: () => ipcRenderer.invoke('app:openSponsor'),
+    openRepo: () => ipcRenderer.invoke('app:openRepo')
   },
   update: {
     check: () => ipcRenderer.invoke('update:check'),
     download: (url, version, parts) => ipcRenderer.invoke('update:download', url, version, parts || []),
+    install: (zipPath) => ipcRenderer.invoke('update:install', zipPath),
     openPage: (url) => ipcRenderer.invoke('update:openPage', url),
     onProgress: (cb) => on('update:progress', cb)
   },

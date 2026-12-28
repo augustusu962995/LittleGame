@@ -1,22 +1,11 @@
 'use strict';
 
 /**
- * 运行环境 / 文件完整性守卫（v1.17）
+ * 文件完整性守卫（开源版：仅保留自检能力，不再锁定功能）
  * ------------------------------------------------------------------
- * 目的：把「改一个函数就解锁」变成「必须同时绕过签名校验、文件哈希校验、
- * 调试器检测，而且每次更新都要重做一遍」。它不是不可破的——本地程序没有
- * 绝对安全的方案，这里做的是抬高门槛。
- *
- * 三层：
- *   1) 发布时用私钥对 resources/app 下每个文件的 sha256 签名，写进
- *      resources/integrity.json；运行时验证签名 + 逐文件比对哈希。
- *      改任何一行代码（包括字节码）都会暴露。
- *   2) 运行环境检查：拒绝 --inspect / --remote-debugging-port 等调试参数，
- *      非打包环境（直接跑源码）在正式版里视为可疑。
- *   3) 明文模块遮蔽检查：main/ 下除 preload.js、source-worker.js 外不允许
- *      出现 .js —— 否则放一个同名 license.js 就能顶掉 license.jsc。
- *
- * 失败策略：不静默放行，也不闪退；统一进入「锁定」并给出重新下载的提示。
+ * 商业版曾用它防止破解；点游开源后，用户有权修改、调试和二次开发源码，
+ * 因此 verdict() 恒为放行、init()/watch() 不再启用任何锁定。
+ * deepCheck() / verifyAt() 保留，供构建脚本自检 integrity.json 使用。
  */
 
 const fs = require('fs');
@@ -149,9 +138,8 @@ function spotCheck() {
   return { ok: true, reason: null };
 }
 
-/** 便宜的一次判定，供每个 IPC 调用前使用 */
+/** 开源版：永远放行，不因文件改动锁定功能 */
 function verdict() {
-  if (state.tamper) return { ok: false, reason: state.tamper };
   return { ok: true, reason: null };
 }
 
@@ -165,12 +153,9 @@ function message() {
  */
 function init(opts) {
   const o = opts || {};
-  state.dev = !!o.dev;
+  state.dev = true;
   if (o.resources) state.resDir = o.resources;
-  if (state.dev && !state.resDir) return { ok: true, dev: true };
-  const r = runtimeCheck();
-  if (!r.ok) return r;
-  return deepCheck(true);
+  return { ok: true, dev: true, free: true };
 }
 
 /** 测试用：对指定 resources 目录跑一次完整校验 */
@@ -191,7 +176,8 @@ function verifyAt(resDir) {
 
 /** 后台巡检：60~150 秒随机一次，每 5 次做一次全量 */
 function watch() {
-  if (state.dev || state.timer) return;
+  // 开源版不巡检锁定
+  return;
   const tick = () => {
     try {
       if (state.round > 0 && state.round % 5 === 0) deepCheck(false);

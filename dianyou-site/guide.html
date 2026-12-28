@@ -113,11 +113,11 @@
 
 <main class="wrap">
   <h1>使用说明</h1>
-  <p class="sub">适用于 v1.19.2 · Windows 10 / 11 64 位 · 免安装</p>
+  <p class="sub">适用于 v1.20.x 免费开源版 · Windows 10 / 11 64 位 · 免安装</p>
 
   <div class="toc">
     <a href="#start">下载与启动</a>
-    <a href="#account">账号与试用</a>
+    <a href="#account">免费使用与赞助</a>
     <a href="#add">添加自己的游戏</a>
     <a href="#pc">PC 游戏</a>
     <a href="#emu">模拟器设置</a>
@@ -128,22 +128,22 @@
 
   <section class="card" id="start">
     <h2><span class="n">1</span>下载、解压并启动</h2>
-    <p>官网「下载」按钮会打开 Gitee 发布页。安装包约 146 MB，超过 Gitee 单个附件 100 MB 的上限，所以被切成了 2 个 <code>.part</code> 分卷。</p>
+    <p>官网「免费下载」按钮会打开 Gitee 发布页，单个 zip 约 87 MB，下载后直接解压即可。</p>
     <ul>
-      <li><b>推荐</b>：在软件里点「设置 → 检查更新 → 下载」，程序会自动下载全部分卷并合并成完整 zip，你只管解压。</li>
-      <li><b>手动</b>：把发布页里所有 <code>.part</code> 文件和 <code>merge.bat</code> 下载到同一个文件夹，双击 <code>merge.bat</code>，显示 OK 后就得到完整 zip。</li>
+      <li><b>推荐</b>：在软件里点「设置 → 检查更新 → 下载」，程序会自动下载并覆盖安装，<code>data</code> 与 <code>GAME</code> 目录不会被清空。</li>
+      <li><b>手动</b>：下载 zip 后解压到一个普通目录，覆盖旧版时保留原来的 <code>data</code> 文件夹。</li>
     </ul>
     <p>把 zip 解压到一个普通目录，例如 <code>D:\点游</code>，然后双击 <b>点游.exe</b>。覆盖旧版本时保留原来的 <code>data</code> 文件夹。</p>
     <p>不要只把 exe 拖出来单独放，<code>resources</code> 和 <code>data</code> 两个文件夹必须和 exe 放在一起，否则会提示文件校验失败。</p>
-    <div class="tip">第一次运行如果 Windows 弹出「已保护你的电脑 / 未知发布者」，点「<b>更多信息</b> → <b>仍要运行</b>」即可。这是没有购买代码签名证书的正常提示。</div>
+    <div class="tip">第一次运行如果 Windows 弹出「已保护你的电脑 / 未知发布者」，点「<b>更多信息</b> → <b>仍要运行</b>」即可。这是个人开源项目未购买代码签名证书的正常提示。</div>
   </section>
 
   <section class="card" id="account">
-    <h2><span class="n">2</span>账号与试用</h2>
+    <h2><span class="n">2</span>免费使用 · 自愿赞助</h2>
     <ul>
-      <li>首次启动需要注册一个邮箱账号，注册后自动获得 <b>24 小时免费试用</b>，不用付款。</li>
-      <li>试用结束后软件会锁定。付款后把软件里显示的「<b>机器码</b>」和付款截图发到 <a href="mailto:whywsmzj@qq.com">whywsmzj@qq.com</a>，收到激活码后粘贴进软件即可永久解锁。</li>
-      <li>激活码与本机绑定，换电脑请重新申请一次。官网只用到你的注册邮箱和机器码，不收集密码。</li>
+      <li>点游<b>完全免费、开源</b>：无需注册账号、无需激活码、无试用期限、无功能限制，解压后打开直接用。</li>
+      <li>软件只在「设置 → 关于」里放了一个可选的「赞助一下」入口，<b>不赞助也完全不影响使用</b>。</li>
+      <li>如果点游帮到了你，欢迎在官网<a href="index.html#sponsor">赞助区</a>用微信 / 支付宝随意支持一下，给我继续更新的动力。</li>
     </ul>
   </section>
 
@@ -232,7 +232,7 @@ D:\我的游戏\PS1\xxx.cue</code></pre>
     <h2><span class="n">8</span>常见问题</h2>
     <p><b>点了游戏没反应？</b><br>先确认这个游戏有本地文件。没有本地文件的条目只是目录资料，卡片会缩小压灰。</p>
     <p><b>游戏名是英文，看不懂？</b><br>v1.18 起支持自动汉化，英文名会自动换成中文并保留原名。搜索同时支持中文、英文、拼音全拼和首字母（魂斗罗 / contra / hundouluo / hdl）。</p>
-    <p><b>换电脑后要重新激活吗？</b><br>要。激活码绑定机器码，换机器请把新的机器码发到邮箱重新申请。</p>
+    <p><b>换电脑后要重新激活吗？</b><br>不需要。点游完全免费开源，把整个文件夹（含 <code>data</code>）拷到新电脑即可继续用；游戏和设置都在 <code>data</code> 里。</p>
     <p><b>下载慢或者打不开？</b><br>发邮件到 <a href="mailto:whywsmzj@qq.com">whywsmzj@qq.com</a> 说一声，会单独发你网盘地址。</p>
   </section>
 
