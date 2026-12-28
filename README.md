@@ -7,7 +7,7 @@
 <p align="center"><b>把模拟器游戏和 PC 游戏，收进一个客厅</b></p>
 
 <p align="center">
-  <a href="https://github.com/one1eno/dianyou">GitHub</a> ·
+  <a href="https://github.com/augustusu962995/LittleGame">GitHub</a> ·
   <a href="https://gitee.com/one1eno/dianyou">Gitee</a> ·
   <a href="https://diangame.online">官网</a> ·
   <a href="#赞助">赞助</a>
@@ -27,7 +27,7 @@
 | **v1.20.22**（最新） | Windows 10/11 64 位，免安装，约 87 MB | [免费下载 zip](https://gitee.com/one1eno/dianyou/releases/download/v1.20.22/dianyou-1.20.22-win64.zip) |
 | 历史版本 | v1.18.5 ~ v1.20.6 | [全部 Release](https://gitee.com/one1eno/dianyou/releases) |
 | 使用说明 | 扫描、模拟器配置、手柄设置 | [查看](dianyou-site/downloads/使用说明.txt) |
-| 源码 | MIT 协议开源 | [GitHub](https://github.com/one1eno/dianyou) / [Gitee](https://gitee.com/one1eno/dianyou) |
+| 源码 | MIT 协议开源 | [GitHub](https://github.com/augustusu962995/LittleGame) / [Gitee](https://gitee.com/one1eno/dianyou) |
 
 解压后双击 `点游.exe` 即可，打开即全屏（`F11` 退出）。首次运行若提示「未知发布者」，点「更多信息 → 仍要运行」。运行要求：Windows 10/11 64 位、4GB 内存以上、集显即可。
 

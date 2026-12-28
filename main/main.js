@@ -52,7 +52,7 @@ app.setPath('userData', path.join(dataDir, 'userdata'));
 try { guard.init({ dev: true }); } catch (err) { console.error('[guard] 初始化异常', err); }
 
 const SPONSOR_URL = 'https://diangame.online/#sponsor';
-const REPO_URL = 'https://github.com/one1eno/dianyou';
+const REPO_URL = 'https://github.com/augustusu962995/LittleGame';
 
 const DEFAULT_GAME_ROOTS = ['D:\\wingamepros\\GAME'];
 const DEFAULT_EMULATOR_ROOT = 'D:\\wingamepros\\emulators';
