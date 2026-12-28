@@ -5,7 +5,6 @@ use std::fs;
 use std::path::PathBuf;
 use tauri::{Emitter, Manager};
 
-mod license;
 mod win32;
 mod emulators;
 mod gamehost;
@@ -14,7 +13,6 @@ mod dialogs;
 mod library;
 mod extras;
 mod catalog;
-mod guard;
 mod stubs;
 mod scanner;
 mod covers_lib;
@@ -466,39 +464,28 @@ fn settings_save(app: tauri::AppHandle, patch: Value) -> Result<Value, String> {
     Ok(json!({ "ok": true, "settings": cur }))
 }
 
-#[tauri::command]
-fn license_status(app: tauri::AppHandle) -> Value {
-    let dir = data_dir(&app);
-    license::mode(&dir)
+// ---------------------------------------------------------------- 免费开源版：打开即用
+const SPONSOR_URL: &str = "https://diangame.online/#sponsor";
+const REPO_URL: &str = "https://github.com/augustusu962995/LittleGame";
+
+fn open_browser(url: &str) -> Value {
+    #[cfg(windows)]
+    {
+        if std::process::Command::new("cmd")
+            .args(["/c", "start", "", url])
+            .spawn().is_ok()
+        {
+            return json!({ "ok": true });
+        }
+    }
+    json!({ "ok": false, "error": "无法打开浏览器" })
 }
 
 #[tauri::command]
-fn license_register(app: tauri::AppHandle, email: String) -> Value {
-    license::register(&data_dir(&app), &email)
-}
+fn app_open_sponsor() -> Value { open_browser(SPONSOR_URL) }
 
 #[tauri::command]
-fn license_activate(app: tauri::AppHandle, code: String) -> Value {
-    license::activate(&data_dir(&app), &code)
-}
-
-#[tauri::command]
-fn license_cloud(app: tauri::AppHandle) -> Value {
-    license::cloud_info(&data_dir(&app))
-}
-
-#[tauri::command]
-fn license_login(email: String, password: String) -> Value {
-    // 云端账号登录暂未接入（服务端默认本地 127.0.0.1:8787）；
-    // 老用户凭离线激活码即可激活，不受影响。
-    let _ = (email, password);
-    json!({"ok":false,"error":"当前版本暂不支持在线登录，请使用激活码激活；如需账号登录请联网使用正式版"})
-}
-
-#[tauri::command]
-fn license_restore() -> Value {
-    json!({"ok":false,"error":"当前版本暂不支持换机恢复，请使用激活码激活"})
-}
+fn app_open_repo() -> Value { open_browser(REPO_URL) }
 
 // ---------------------------------------------------------------- 窗口控制
 #[tauri::command]
@@ -818,17 +805,6 @@ fn game_launch(app: tauri::AppHandle, id: String) -> Value {
     set_last_game(&id);
     let dir = data_dir(&app);
 
-    // 授权二次校验：前端启动时已有一道 gate，这里在真正拉起游戏前再验一次。
-    // 两道校验分散在不同位置，单纯 patch 一处跳转不足以绕过。
-    let lic = license::mode(&dir);
-    if lic.get("mode").and_then(|v| v.as_str()) == Some("locked") {
-        return json!({
-            "ok": false,
-            "licenseBlocked": true,
-            "error": "试用期已结束，请在「设置 → 授权」输入激活码后继续"
-        });
-    }
-
     let lib = read_json(&dir.join("library.json"), json!({ "games": [] }));
     let games = lib.get("games").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     let game = match games.iter().find(|g| g.get("id").and_then(|x| x.as_str()) == Some(id.as_str())) {
@@ -981,7 +957,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .invoke_handler(tauri::generate_handler![
-            app_info, library_get, settings_save, license_status,
+            app_info, library_get, settings_save, app_open_sponsor, app_open_repo,
             window_ready, window_action, window_state, dialog_pick_folder,
             library_scan, library_update, library_rename_batch, library_hanhua,
             game_launch, game_reveal, game_pick_exe, game_remove, game_pick_cover,
@@ -996,8 +972,7 @@ fn main() {
             sources_template, sources_clear_list,
             catalog_status, catalog_refresh, catalog_toggle,
             metadata_refresh, metadata_save, app_open_path,
-            update_check, update_download, update_open_page,
-            license_register, license_login, license_activate, license_cloud, license_restore
+            update_check, update_download, update_open_page
         ])
         .setup(|app| {
             // 注册数据目录到 asset:// 协议 scope（封面、localCover 都在这里）
@@ -1046,8 +1021,6 @@ fn main() {
                     }
                 });
             }
-            // 防调试自检（release 生效）
-            guard::start(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())

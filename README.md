@@ -24,14 +24,14 @@
 
 | 版本 | 说明 | 链接 |
 |---|---|---|
-| **v1.20.22**（最新） | Windows 10/11 64 位，免安装，约 87 MB | [免费下载 zip](https://gitee.com/one1eno/dianyou/releases/download/v1.20.22/dianyou-1.20.22-win64.zip) |
+| **v1.20.23**（最新，免费开源版） | Windows 10/11 64 位，免安装，约 87 MB | [免费下载 zip](https://gitee.com/one1eno/dianyou/releases/download/v1.20.23/dianyou-1.20.23-win64.zip) |
 | 历史版本 | v1.18.5 ~ v1.20.6 | [全部 Release](https://gitee.com/one1eno/dianyou/releases) |
 | 使用说明 | 扫描、模拟器配置、手柄设置 | [查看](dianyou-site/downloads/使用说明.txt) |
 | 源码 | MIT 协议开源 | [GitHub](https://github.com/augustusu962995/LittleGame) / [Gitee](https://gitee.com/one1eno/dianyou) |
 
 解压后双击 `点游.exe` 即可，打开即全屏（`F11` 退出）。首次运行若提示「未知发布者」，点「更多信息 → 仍要运行」。运行要求：Windows 10/11 64 位、4GB 内存以上、集显即可。
 
-> 注：v1.20.22 的已发布安装包仍是商业版历史构建；当前仓库主干已改为免费开源版，下个版本发布包将不含任何授权门禁。直接从源码运行（`npm start`）已是免费版。
+> v1.20.23 起为**全新免费开源构建**：已彻底移除账号登录、激活码、开码台服务端与完整性校验，解压双击即用，全程不联网也能玩本地游戏。
 
 ## 赞助
 
@@ -83,11 +83,10 @@ npm start          # 启动 Electron 版（免费开源版）
 
 - `main/` + `renderer/` —— Electron 版主进程与界面
 - `dianyou-site/` —— 官网 `https://diangame.online` 静态页面
-- `tauri-app/` —— Rust (Tauri v2) 重构版代码
-- `server/` —— 历史授权服务端，免费版不再依赖
-- `build/` —— 打包、发布与官网同步脚本；其中 `keygen.js`、`compile-bytecode.js` 等为商业版时期的历史遗留，免费版运行与构建均不需要私钥
+- `tauri-app/` —— Rust (Tauri v2) 历史实验代码
+- `build/` —— 打包、发布与官网同步脚本
 
-免费版关键实现：`main/license.js` 中 `FREE_MODE = true` 使所有授权判定直接放行；`main/guard.js` 不再因文件改动锁定功能；`main/main.js` 移除了 IPC 授权拦截，并提供 `app:openSponsor` / `app:openRepo` 打开赞助页与源码仓库。
+免费版关键实现：仓库中**不存在**账号注册/登录、激活码签发、开码台后台与完整性锁定代码；`main/main.js` 所有 IPC 直接放行，并提供 `app:openSponsor` / `app:openRepo` 打开赞助页与源码仓库。
 
 换设备 / 换 AI 接手时，可阅读 [RUNBOOK.md](RUNBOOK.md) 和 [STATUS.md](STATUS.md)（含商业版时期的历史记录，仅供背景参考）。
 

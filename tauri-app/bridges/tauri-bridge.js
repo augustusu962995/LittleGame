@@ -136,7 +136,11 @@ window.dianyou = {
     save: (id, patch) => call('metadata_save', { id, patch }),
     onUpdated: (cb) => on('metadata-updated', cb)
   },
-  app: { openPath: (which) => call('app_open_path', { which }) },
+  app: {
+    openPath: (which) => call('app_open_path', { which }),
+    openSponsor: () => call('app_open_sponsor'),
+    openRepo: () => call('app_open_repo')
+  },
   update: {
     check: () => call('update_check'),
     download: (url, version, parts) => call('update_download', { url, version, parts: parts || [] }),
@@ -144,15 +148,6 @@ window.dianyou = {
     onProgress: (cb) => on('update-progress', cb)
   },
   dialog: { pickFolder: () => call('dialog_pick_folder') },
-  license: {
-    status: () => call('license_status'),
-    register: (email, password) => call('license_register', { email, password }),
-    login: (email, password) => call('license_login', { email, password }),
-    activate: (code) => call('license_activate', { code }),
-    cloud: () => call('license_cloud'),
-    restore: () => call('license_restore'),
-    onUpdated: (cb) => on('license-updated', cb)
-  },
   window: {
     action: (a) => call('window_action', { action: a }),
     state: () => call('window_state'),

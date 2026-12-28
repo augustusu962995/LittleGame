@@ -27,8 +27,6 @@ const hanhua = require('./hanhua');
 const cheatsLib = require('./cheats');
 const emuperf = require('./emuperf');
 const { scanSourcesAsync } = require('./source-worker');
-const license = require('./license');
-const guard = require('./guard');
 const { extractZip, writeInstallPs, KEEP_DIRS: UPDATE_KEEP_DIRS } = require('./update');
 
 protocol.registerSchemesAsPrivileged([
@@ -48,8 +46,7 @@ const dataDir = app.isPackaged ? path.join(installDir, 'data') : path.join(__dir
 app.setPath('userData', path.join(dataDir, 'userdata'));
 
 // ---------------------------------------------------------------- 免费开源版
-// 无授权门禁、无完整性锁定：所有 IPC 直接放行，用户可自由修改与二次开发。
-try { guard.init({ dev: true }); } catch (err) { console.error('[guard] 初始化异常', err); }
+// 无账号登录、无授权门禁、无完整性锁定：打开即用，所有 IPC 直接放行。
 
 const SPONSOR_URL = 'https://diangame.online/#sponsor';
 const REPO_URL = 'https://github.com/augustusu962995/LittleGame';
@@ -1595,47 +1592,8 @@ ipcMain.handle('app:info', () => {
 ipcMain.handle('app:openSponsor', () => shell.openExternal(SPONSOR_URL));
 ipcMain.handle('app:openRepo', () => shell.openExternal(REPO_URL));
 
-// ---------------------------------------------------------------- 免费版兼容接口
+// ---------------------------------------------------------------- 免费开源版：无门禁
 function gate() { return null; }
-
-ipcMain.handle('license:status', () => ({
-  mode: 'licensed', free: true, remainingMs: 0, trialMs: 0,
-  machineId: license.machineId(), email: null, licenseEmail: null,
-  tamper: false, blockReason: null
-}));
-
-ipcMain.handle('license:register', async (e, { email, password } = {}) => {
-  const r = await license.register(dataDir, email, password);
-  if (r.ok) send('license:updated', { mode: r.mode, remainingMs: r.remainingMs });
-  return r;
-});
-
-ipcMain.handle('license:login', async (e, { email, password } = {}) => {
-  const r = await license.login(dataDir, email, password);
-  if (r.ok) {
-    // 换机后登录：账号里买过的话，自动把本机补激活
-    if (license.mode(dataDir) !== 'licensed') {
-      const rb = await license.restoreOnThisMachine(dataDir);
-      if (rb.ok) send('license:updated', { mode: 'licensed' });
-    }
-    send('license:updated', { mode: license.mode(dataDir), remainingMs: license.remainingMs(dataDir) });
-  }
-  return r;
-});
-
-ipcMain.handle('license:activate', async (e, { code } = {}) => {
-  const r = await license.activate(dataDir, code);
-  if (r.ok) send('license:updated', { mode: 'licensed' });
-  return r;
-});
-
-ipcMain.handle('license:cloud', () => license.cloudInfo(dataDir));
-
-ipcMain.handle('license:restore', async () => {
-  const r = await license.restoreOnThisMachine(dataDir);
-  if (r.ok) send('license:updated', { mode: 'licensed' });
-  return r;
-});
 
 ipcMain.handle('library:get', () => ({
   games: (libraryStore.data.games || []).filter((g) => !g.hidden).map(decorate),

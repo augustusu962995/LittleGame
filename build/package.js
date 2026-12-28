@@ -7,7 +7,6 @@
 
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
@@ -158,42 +157,13 @@ require('./main/main.jsc');
   fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2), 'utf8');
   console.log('▶ 已启用字节码入口 loader.js');
 
-  // 4.6 完整性清单：对 resources/app 下每个文件算 sha256，用私钥签名。
-  //     运行时由 main/guard.js 验签 + 逐文件比对，改任何一行都会被发现。
-  console.log('▶ 生成完整性签名清单…');
-  const manifestFiles = {};
-  (function walk(dir, base) {
-    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-      const abs = path.join(dir, ent.name);
-      const rel = base ? base + '/' + ent.name : ent.name;
-      if (ent.isDirectory()) walk(abs, rel);
-      else manifestFiles[rel] = crypto.createHash('sha256').update(fs.readFileSync(abs)).digest('hex');
-    }
-  })(appDir, '');
-  const manifestPayload = Buffer.from(JSON.stringify({
-    v: 1, at: new Date().toISOString(), files: manifestFiles
-  }), 'utf8');
-  // 开源版：私钥仅用于商业版历史完整性清单，缺省时跳过，不影响免费版打包
-  const privPath = path.join(ROOT, 'keys', 'private.pem');
-  if (fs.existsSync(privPath)) {
-    const privKey = crypto.createPrivateKey(fs.readFileSync(privPath));
-    const manifestSig = crypto.sign(null, manifestPayload, privKey);
-    fs.writeFileSync(path.join(TARGET, 'resources', 'integrity.json'), JSON.stringify({
-      p: manifestPayload.toString('base64'),
-      s: manifestSig.toString('base64')
-    }), 'utf8');
-    console.log(`  ${Object.keys(manifestFiles).length} 个文件已签名`);
-  } else {
-    console.log(`  开源版打包：跳过 integrity.json 签名（${Object.keys(manifestFiles).length} 个文件）`);
-  }
-
-  // 5. 清理不必要的运行时文件
+  // 5. 清理不必要的运行时文件（免费开源版不生成完整性签名清单）
   for (const f of ['resources/default_app.asar']) {
     rmIfExists(path.join(TARGET, f));
   }
 
   // 6. 说明文件
-  const readme = `点游 LittleGame  v1.18.2
+  const readme = `点游 LittleGame  v${PKG.version}
 ========================================
 
 一站式游戏前端：把模拟器游戏与 PC 游戏收进一个界面，选中即玩。

@@ -3590,17 +3590,8 @@ function pollGamepad() {
 }
 
 /* ---------------------------------------------------------- 启动流程 */
-/* ---------------------------------------------------------- 免费开源版（无门禁） */
-let licStatus = { mode: 'licensed', free: true };
-
-function hideGate() {}
-function showGate() {}
-function bindLicense() {}
-function refreshLicense() {
-  licStatus = { mode: 'licensed', free: true };
-}
-
-function bindLicenseUi() {
+/* ---------------------------------------------------------- 免费开源版：打开即用 */
+function bindSponsorUi() {
   const sponsor = $('btnSponsor');
   if (sponsor && api.app && api.app.openSponsor) {
     sponsor.addEventListener('click', () => api.app.openSponsor());
@@ -3629,9 +3620,8 @@ async function boot() {
   state.padHomeExit = info.settings.padHomeExit !== false;
   state.gameHints = info.settings.gameHints !== false;
 
-  // 免费开源版：无授权门禁，仅绑定赞助与开源仓库入口
-  bindLicenseUi();
-  refreshLicense();
+  // 免费开源版：无账号登录、无授权门禁，仅绑定赞助与开源仓库入口
+  bindSponsorUi();
 
   const lib = await api.library.get();
   state.games = lib.games;

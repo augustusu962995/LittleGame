@@ -1,13 +1,15 @@
 {
-  "version": "1.20.11",
-  "date": "2026-11-22",
+  "version": "1.20.23",
+  "date": "2026-12-28",
   "notes": [
-    "修复：手柄 LB/RB 切换标签时，顶部主标签与平台栏的两个「全部游戏」都被判为选中，导致焦点在下边时按一下就跳回最顶部，无法依次选择平台分类"
+    "免费开源版：彻底移除账号注册/登录、激活码、开码台服务端与文件完整性校验，解压双击即用，不联网也能玩本地游戏",
+    "设置 → 关于新增「赞助一下」与「开源仓库」入口；赞助完全自愿，不影响任何功能",
+    "自动更新覆盖安装时继续保护 GAME 与 data 目录，游戏 ROM 与存档不丢"
   ],
-  "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.11/dianyou-1.20.11-win64.zip",
-  "size": 91016411,
+  "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.23/dianyou-1.20.23-win64.zip",
+  "size": 90976526,
   "page": "https://gitee.com/one1eno/dianyou/releases",
-  "name": "dianyou-1.20.11-win64.zip",
-  "sha256": "ec0545589ee617b7d9f90781d58078ce5c0c5eea6d321611a85e5b70dd9e5230",
+  "name": "dianyou-1.20.23-win64.zip",
+  "sha256": "7a1fcfbb018503a48510f1f8bfc4968da1092a6874f6f858c2fc13ace9a2e92d",
   "parts": []
 }

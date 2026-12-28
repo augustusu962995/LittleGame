@@ -358,8 +358,7 @@ function pushCode(owner, repo) {
   try { run(['config', 'user.name']); } catch { run(['config', 'user.name', owner]); }
   try { run(['config', 'user.email']); } catch { run(['config', 'user.email', owner + '@users.noreply.gitee.com']); }
   const addTargets = ['.gitignore', 'update.json', 'package.json', 'package-lock.json',
-    'main', 'renderer', 'assets', 'build', 'test', 'server/src', 'server/public',
-    'server/test', 'server/package.json', 'server/start.bat', 'dianyou-site', 'BUGS.md']
+    'main', 'renderer', 'assets', 'build', 'test', 'dianyou-site', 'BUGS.md']
     .filter((p) => fs.existsSync(path.join(ROOT, p))); // 根目录 update.json 要等 writeManifest 才生成
   run(['add', '--', ...addTargets]);
   try { run(['commit', '-m', `release ${version}: 官网下载源切换到 Gitee`]); }

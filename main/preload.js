@@ -110,15 +110,6 @@ contextBridge.exposeInMainWorld('dianyou', {
   dialog: {
     pickFolder: () => ipcRenderer.invoke('dialog:pickFolder')
   },
-  license: {
-    status: () => ipcRenderer.invoke('license:status'),
-    register: (email, password) => ipcRenderer.invoke('license:register', { email, password }),
-    login: (email, password) => ipcRenderer.invoke('license:login', { email, password }),
-    activate: (code) => ipcRenderer.invoke('license:activate', { code }),
-    cloud: () => ipcRenderer.invoke('license:cloud'),
-    restore: () => ipcRenderer.invoke('license:restore'),
-    onUpdated: (cb) => on('license:updated', cb)
-  },
   window: {
     action: (a) => ipcRenderer.invoke('window:action', a),
     state: () => ipcRenderer.invoke('window:state'),

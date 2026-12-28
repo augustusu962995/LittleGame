@@ -1,14 +1,15 @@
 {
-  "version": "1.20.22",
-  "date": "2026-11-29",
+  "version": "1.20.23",
+  "date": "2026-12-28",
   "notes": [
-    "修复：把整个点游文件夹拷到别的盘（比如从 D 盘搬到 E 盘）之后，游戏列表能显示、但点开提示找不到文件。现在启动时会自动把库里的路径改到新位置，游戏直接能点开，收藏和游玩时长不丢。",
-    "修复：启动瞬间闪一个空白小窗再进全屏。窗口等首屏渲染完（约 1.7 秒）再显示，渲染出错时 5 秒内强制显示，不会出现双击没反应。"
+    "免费开源版：彻底移除账号注册/登录、激活码、开码台服务端与文件完整性校验，解压双击即用，不联网也能玩本地游戏",
+    "设置 → 关于新增「赞助一下」与「开源仓库」入口；赞助完全自愿，不影响任何功能",
+    "自动更新覆盖安装时继续保护 GAME 与 data 目录，游戏 ROM 与存档不丢"
   ],
-  "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.22/dianyou-1.20.22-win64.zip",
-  "size": 91032003,
+  "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.23/dianyou-1.20.23-win64.zip",
+  "size": 90976526,
   "page": "https://gitee.com/one1eno/dianyou/releases",
-  "name": "dianyou-1.20.22-win64.zip",
-  "sha256": "b9bc60d793f8c3fb95e69f91e9fa3224367f6467e34d3dbdb4e17c06d4d55ce7",
+  "name": "dianyou-1.20.23-win64.zip",
+  "sha256": "7a1fcfbb018503a48510f1f8bfc4968da1092a6874f6f858c2fc13ace9a2e92d",
   "parts": []
 }
