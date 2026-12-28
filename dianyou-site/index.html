@@ -117,18 +117,18 @@
   .shot img { width: 100%; }
   .shot span { display: block; padding: 11px 14px; font-size: 11.5px; color: var(--muted); border-top: 1px solid var(--line); }
 
-  .price {
+  .sponsor-card {
     display: grid; grid-template-columns: 1.1fr .9fr; gap: 26px; align-items: center;
     padding: 34px; border-radius: 20px; border: 1px solid rgba(232, 195, 122, 0.22);
     background:
       radial-gradient(70% 90% at 100% 0%, rgba(232, 195, 122, 0.1), transparent 60%),
       linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.012));
   }
-  .price .num { font-size: 46px; font-weight: 800; letter-spacing: 1px; color: var(--gold); }
-  .price .num small { font-size: 14px; color: var(--muted); font-weight: 500; margin-left: 6px; }
-  .price ul { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
-  .price li { font-size: 12.5px; color: rgba(255, 255, 255, 0.72); display: flex; gap: 8px; }
-  .price li::before { content: '✓'; color: var(--gold); font-weight: 800; }
+  .sponsor-card .num { font-size: 46px; font-weight: 800; letter-spacing: 1px; color: var(--gold); }
+  .sponsor-card .num small { font-size: 14px; color: var(--muted); font-weight: 500; margin-left: 6px; }
+  .sponsor-card ul { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+  .sponsor-card li { font-size: 12.5px; color: rgba(255, 255, 255, 0.72); display: flex; gap: 8px; }
+  .sponsor-card li::before { content: '✓'; color: var(--gold); font-weight: 800; }
 
   details {
     border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
@@ -166,7 +166,7 @@
     nav { display: none; }
     .hero .wrap { grid-template-columns: 1fr; }
     .shot-frame { transform: none; }
-    .grid3, .grid2, .shots, .price { grid-template-columns: 1fr; }
+    .grid3, .grid2, .shots, .sponsor-card { grid-template-columns: 1fr; }
     .hero { padding-top: 110px; }
   }
   /* 手机小屏：收紧留白、缩小大字号，避免首屏被空白占满 */
@@ -176,8 +176,8 @@
     .hero-meta { gap: 14px; flex-wrap: wrap; }
     section.block { padding: 52px 0; }
     .sec-head h2 { font-size: 22px; }
-    .price { padding: 22px !important; }
-    .price .num { font-size: 38px; }
+    .sponsor-card { padding: 22px !important; }
+    .sponsor-card .num { font-size: 38px; }
     .qr img { width: 200px; }
     .btn { min-height: 42px; }
     .hero-actions .btn { flex: 1 1 auto; text-align: center; }
@@ -195,8 +195,9 @@
     <nav>
       <a href="#features">功能</a>
       <a href="#shots">截图</a>
-      <a href="#price">价格</a>
       <a href="#download">下载</a>
+      <a href="#sponsor">赞助</a>
+      <a href="https://github.com/one1eno/dianyou" target="_blank" rel="noopener">开源</a>
       <a href="#faq">说明</a>
     </nav>
     <div class="spacer"></div>
@@ -215,11 +216,11 @@
           放在同一个库里。封面、简介、分类自动整理，手柄拿起来就能玩。
         </p>
         <div class="hero-actions">
-          <a class="btn primary" href="#download">下载免安装版</a>
-          <a class="btn ghost" href="#price">查看价格</a>
+          <a class="btn primary" href="#download">免费下载</a>
+          <a class="btn ghost" href="#sponsor">赞助作者</a>
         </div>
         <div class="hero-meta">
-          <span><b>17</b>个平台统一管理</span>
+          <span><b>¥0</b>完全免费开源</span>
           <span><b>免安装</b>解压即用</span>
           <span><b>手柄</b>全流程支持</span>
         </div>
@@ -286,28 +287,29 @@
     </div>
   </section>
 
-  <section class="block" id="price">
+  <section class="block" id="sponsor">
     <div class="wrap">
       <div class="sec-head">
-        <h2>价格</h2>
-        <p>一次买断，后续版本免费更新</p>
+        <h2>免费使用 · 自愿赞助</h2>
+        <p>无需赞助即可使用全部功能，赞助只是给我继续更新的动力</p>
       </div>
-      <div class="price">
+      <div class="sponsor-card">
         <div>
-          <div class="num">¥<span id="priceNum">39</span><small>/ 永久使用</small></div>
+          <div class="num">¥<span>0</span><small>/ 永久免费开源</small></div>
           <ul>
-            <li>完整版点游，免安装，解压即用</li>
-            <li>后续小版本免费更新</li>
-            <li>键盘 / 手柄教程、金手指面板</li>
-            <li>一份授权可用于你自己的多台电脑</li>
+            <li>无注册、无激活码、无试用期限、无功能限制</li>
+            <li>全部功能免费开放，源码公开可自查与二次开发</li>
+            <li>后续版本持续免费更新</li>
+            <li>不赞助也完全不影响使用，按需随意支持</li>
           </ul>
         </div>
         <div>
           <p style="margin:0 0 14px;font-size:12.5px;line-height:1.9;color:var(--muted)">
-            个人开发者小本生意，走个人收款码。付款后把截图发给我，我会把最新完整版和更新发给你。
+            点游是个人业余维护的开源项目。如果它帮你把客厅的游戏重新整理起来，欢迎随手赞助一杯咖啡；
+            不赞助也完全没关系，照常使用就好。
           </p>
-          <button class="btn primary" style="width:100%" id="buyBtn">立即购买</button>
-          <p style="margin:10px 0 0;font-size:11px;color:var(--muted)">也可以先免费下载试用，觉得合适再买。</p>
+          <button class="btn primary" style="width:100%" id="sponsorBtn">自愿赞助一下</button>
+          <p style="margin:10px 0 0;font-size:11px;color:var(--muted)">金额随意，微信 / 支付宝个人收款码，扫码后自填金额即可。</p>
         </div>
       </div>
     </div>
@@ -316,17 +318,21 @@
   <section class="block" id="download">
     <div class="wrap">
       <div class="sec-head">
-        <h2>下载</h2>
-        <p>Windows 10 / 11 · 免安装 · 不含游戏文件</p>
+        <h2>免费下载</h2>
+        <p>完全免费开源 · Windows 10 / 11 · 免安装 · 不含游戏文件</p>
       </div>
       <div class="grid2">
         <div class="card">
-          <h3>点游 分享版 v1.20.22</h3>
-          <p>解压后双击 点游.exe 即可，免安装、打开即全屏（F11 可退出）。自带官方目录与 793 张游戏封面；把 ROM 放进 GAME 对应平台目录，点「重新扫描」自动识别并联网补封面。本版程序体积从 18MB 降到 7MB，启动更快。</p>
+          <h3>点游 v1.20.22（免费版）</h3>
+          <p>解压后双击 点游.exe 即可，免安装、打开即全屏（F11 可退出），无需注册或激活。自带官方目录与 793 张游戏封面；把 ROM 放进 GAME 对应平台目录，点「重新扫描」自动识别并联网补封面。本版程序体积从 18MB 降到 7MB，启动更快。</p>
           <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
-            <a class="btn primary" href="https://gitee.com/one1eno/dianyou/releases/download/v1.20.22/dianyou-1.20.22-win64.zip" download>下载 zip（约 87 MB）</a>
+            <a class="btn primary" href="https://gitee.com/one1eno/dianyou/releases/download/v1.20.22/dianyou-1.20.22-win64.zip" download>免费下载 zip（约 87 MB）</a>
             <a class="btn ghost" href="downloads/使用说明.txt" target="_blank" rel="noopener">使用说明</a>
           </div>
+          <p style="margin:12px 0 0;font-size:11.5px;color:var(--muted)">
+            源码开源：<a href="https://github.com/one1eno/dianyou" target="_blank" rel="noopener" style="color:var(--gold)">GitHub</a> ·
+            <a href="https://gitee.com/one1eno/dianyou" target="_blank" rel="noopener" style="color:var(--gold)">Gitee</a>
+          </p>
         </div>
         <div class="card">
           <h3>运行要求</h3>
@@ -334,6 +340,7 @@
             · Windows 10 / 11 64 位<br>
             · 4GB 内存以上，集显即可<br>
             · 自己的游戏 ROM 与模拟器（RetroArch、DuckStation、Ryujinx 等）<br>
+            · 无需注册、无需激活码、不联网也能正常使用<br>
             · 首次运行若提示「未知发布者」，点「更多信息 → 仍要运行」
           </p>
         </div>
@@ -343,7 +350,7 @@
 
   <section class="block" id="faq">
     <div class="wrap">
-      <div class="sec-head"><h2>常见问题</h2><p>买之前先看这几条</p></div>
+      <div class="sec-head"><h2>常见问题</h2><p>下载前先看这几条</p></div>
       <details open>
         <summary>软件里带游戏吗？</summary>
         <p>不带。点游只是前端，ROM、BIOS、模拟器都需要你自己准备。官方游戏目录里的条目也只有名称、资料和封面，点了会打开官方商店或提示获取方式。</p>
@@ -357,8 +364,8 @@
         <p>界面里 Y 回主页、A 确认、B 返回、LB/RB 在三行标签间一键循环切换（顶部标签、平台分类、大厅筛选）；进入游戏后手柄整体交给模拟器，不抢按键。游戏顶部条点「按键」有完整的键盘和手柄教程。</p>
       </details>
       <details>
-        <summary>付款后怎么拿到完整版？</summary>
-        <p>扫码付款后，把付款截图和你的邮箱 / 微信号发给我，我会把最新完整版链接和后续更新发给你。个人收款，回复可能稍慢，请见谅。</p>
+        <summary>点游收费吗？需要注册或激活吗？</summary>
+        <p>完全不收费，也不需要注册账号、输入激活码或联网验证，下载解压即可使用全部功能。源码已在 GitHub 和 Gitee 开源。如果觉得点游好用，欢迎在「赞助」区随意支持一下，赞助仅用于给我继续更新的动力，不赞助也完全不影响使用。</p>
       </details>
     </div>
   </section>
@@ -369,51 +376,47 @@
     <div class="disc">
       <b style="color:#f4f0e8">点游 LittleGame</b> · 独立游戏前端<br>
       本软件不包含、不分发任何游戏 ROM、BIOS 或破解资源；请使用你合法拥有的游戏文件。
-      模拟器版权归各自作者所有。购买前请确认你所在地区对模拟器的相关规定。
+      模拟器版权归各自作者所有。使用前请确认你所在地区对模拟器的相关规定。
     </div>
     <div style="text-align:right">
-      <div>联系微信：<b id="contactWechat" style="color:#e8c37a">dianyou888</b></div>
-      <div style="margin-top:6px">© 2026 点游</div>
+      <div>开源：<a href="https://github.com/one1eno/dianyou" target="_blank" rel="noopener" style="color:#e8c37a">GitHub</a> · <a href="https://gitee.com/one1eno/dianyou" target="_blank" rel="noopener" style="color:#e8c37a">Gitee</a></div>
+      <div style="margin-top:6px">联系微信：<b id="contactWechat" style="color:#e8c37a">dianyou888</b> · © 2026 点游</div>
     </div>
   </div>
 </footer>
 
-<div class="modal" id="buyModal">
+<div class="modal" id="sponsorModal">
   <div class="modal-box">
     <div class="modal-head">
-      <h3>购买点游完整版</h3>
+      <h3>自愿赞助点游</h3>
       <button id="closeModal" aria-label="关闭">×</button>
     </div>
-    <p style="margin:0;font-size:12px;color:#9a958c">金额 <b style="color:#e8c37a;font-size:15px">¥<span id="modalPrice">39</span></b> · 付款后截图发给微信 <b style="color:#f7e6bd" id="modalWechat">dianyou888</b></p>
+    <p style="margin:0;font-size:12px;color:#9a958c">点游完全免费开源，<b style="color:#f7e6bd">不赞助也能使用全部功能</b>。赞助金额随意，纯属支持作者继续更新。</p>
     <div class="pay-tabs">
-      <button class="pay-tab on" data-pay="wechat">微信支付</button>
-      <button class="pay-tab" data-pay="alipay">支付宝</button>
+      <button class="pay-tab on" data-pay="wechat">微信赞助</button>
+      <button class="pay-tab" data-pay="alipay">支付宝赞助</button>
     </div>
     <div class="qr">
-      <img id="payQr" src="assets/wechat.png" alt="收款码" />
+      <img id="payQr" src="assets/wechat.png" alt="赞助收款码" />
       <div class="pay-note">
-        扫码付款后，请把<b>付款截图</b>发到微信 <b>dianyou888</b>，备注「点游」。<br>
-        收到后我会把完整版下载链接和后续更新发给你。
+        扫码后<b>自行填写任意金额</b>即可（一杯咖啡就很好），无需备注、无需发截图。<br>
+        感谢你的支持，这会让我更有动力继续维护点游。
       </div>
     </div>
   </div>
 </div>
 
 <script>
-  // ====== 这里改价格、微信号，收款码图片直接替换 assets/wechat.png / assets/alipay.png ======
+  // ====== 赞助配置：收款码图片直接替换 assets/wechat.png / assets/alipay.png ======
   const CONFIG = {
-    price: 39,
     wechat: 'dianyou888',
     qr: { wechat: 'assets/wechat.png', alipay: 'assets/alipay.png' }
   };
 
-  document.getElementById('priceNum').textContent = CONFIG.price;
-  document.getElementById('modalPrice').textContent = CONFIG.price;
   document.getElementById('contactWechat').textContent = CONFIG.wechat;
-  document.getElementById('modalWechat').textContent = CONFIG.wechat;
 
-  const modal = document.getElementById('buyModal');
-  document.getElementById('buyBtn').addEventListener('click', () => modal.classList.add('open'));
+  const modal = document.getElementById('sponsorModal');
+  document.getElementById('sponsorBtn').addEventListener('click', () => modal.classList.add('open'));
   document.getElementById('closeModal').addEventListener('click', () => modal.classList.remove('open'));
   modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('open'); });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') modal.classList.remove('open'); });

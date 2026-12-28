@@ -6,21 +6,42 @@
 
 <p align="center"><b>把模拟器游戏和 PC 游戏，收进一个客厅</b></p>
 
+<p align="center">
+  <a href="https://github.com/one1eno/dianyou">GitHub</a> ·
+  <a href="https://gitee.com/one1eno/dianyou">Gitee</a> ·
+  <a href="https://diangame.online">官网</a> ·
+  <a href="#赞助">赞助</a>
+</p>
+
+> **完全免费、开源、无需赞助即可使用全部功能。** 无注册账号、无激活码、无试用期限、无功能限制。
+> 赞助完全自愿，只是给作者继续更新的动力。
+
 点游是一个**一站式游戏前端**：把 FC、GBA、SFC、街机、PS、Switch 模拟器游戏，与 Steam、Epic、GOG 的 PC 游戏放在同一个库里。封面、简介、分类自动整理，手柄拿起来就能玩。
 
 > 点游只是前端，**不自带任何游戏 ROM、BIOS 或破解资源**，模拟器也需要你自己准备。请使用你合法拥有的游戏文件。
 
-## 下载
+## 免费下载
 
 | 版本 | 说明 | 链接 |
 |---|---|---|
-| **v1.20.22**（最新） | Windows 10/11 64 位，免安装，约 87 MB | [下载 zip](https://gitee.com/one1eno/dianyou/releases/download/v1.20.22/dianyou-1.20.22-win64.zip) |
+| **v1.20.22**（最新） | Windows 10/11 64 位，免安装，约 87 MB | [免费下载 zip](https://gitee.com/one1eno/dianyou/releases/download/v1.20.22/dianyou-1.20.22-win64.zip) |
 | 历史版本 | v1.18.5 ~ v1.20.6 | [全部 Release](https://gitee.com/one1eno/dianyou/releases) |
 | 使用说明 | 扫描、模拟器配置、手柄设置 | [查看](dianyou-site/downloads/使用说明.txt) |
+| 源码 | MIT 协议开源 | [GitHub](https://github.com/one1eno/dianyou) / [Gitee](https://gitee.com/one1eno/dianyou) |
 
 解压后双击 `点游.exe` 即可，打开即全屏（`F11` 退出）。首次运行若提示「未知发布者」，点「更多信息 → 仍要运行」。运行要求：Windows 10/11 64 位、4GB 内存以上、集显即可。
 
-**先免费试用，觉得合适再买。** 完整版 ¥39 永久买断，后续版本免费更新；一份授权可用于你自己的多台电脑。购买与联系方式见[官网](dianyou-site/index.html)或加微信 `dianyou888`。
+> 注：v1.20.22 的已发布安装包仍是商业版历史构建；当前仓库主干已改为免费开源版，下个版本发布包将不含任何授权门禁。直接从源码运行（`npm start`）已是免费版。
+
+## 赞助
+
+点游免费开源，**不赞助也完全可以正常使用**。如果它帮你把客厅的游戏重新整理起来，欢迎随手支持一下：
+
+| 微信赞助 | 支付宝赞助 |
+|---|---|
+| ![微信收款码](dianyou-site/assets/wechat.png) | ![支付宝收款码](dianyou-site/assets/alipay.png) |
+
+扫码后自填任意金额即可，无需备注或发截图。也可在官网 [赞助区](https://diangame.online/#sponsor) 查看，或在软件「设置 → 关于 → 赞助一下」打开。赞助仅用于支持作者继续维护与更新。
 
 ## 功能
 
@@ -35,7 +56,7 @@
 
 | 首页 | 游戏大厅 |
 |---|---|
-| ![点游首页（Rust 版）](dianyou-site/assets/home-rust.jpg) | ![游戏封面墙（Rust 版）](dianyou-site/assets/hall-wall-rust.jpg) |
+| ![点游首页](dianyou-site/assets/home-rust.jpg) | ![游戏封面墙](dianyou-site/assets/hall-wall-rust.jpg) |
 
 | 金手指面板 | 按键说明 |
 |---|---|
@@ -43,21 +64,35 @@
 
 ## 常见问题
 
+**点游收费吗？需要注册或激活吗？** 不收费。无需注册账号、无需激活码、无试用期限，下载解压即可使用全部功能；赞助自愿。
+
 **软件里带游戏吗？** 不带。ROM、BIOS、模拟器都需要你自己准备。官方目录里的条目只有名称、资料和封面，点了会打开官方商店或提示获取方式。
 
 **支持哪些模拟器？** RetroArch（FC/SFC/GBA/街机/PS1 等）、DuckStation、PCSX2、PPSSPP、RPCS3、Ryujinx、yuzu、Cemu、Azahar 等，设置里指定根目录后自动识别。
 
-**付款后怎么拿到完整版？** 扫码付款后把截图和邮箱/微信号发给 `dianyou888`，会收到最新完整版链接和后续更新。
-
-更多见[完整官网页面](dianyou-site/index.html)。
+更多见[完整官网页面](dianyou-site/index.html)与[使用说明](dianyou-site/guide.html)。
 
 ## 开发者
 
-本仓库同时包含两个版本的实现：
+```bash
+npm install
+npm start          # 启动 Electron 版（免费开源版）
+```
 
-- `main/` + `renderer/` —— Electron 版（v1.19.x）
-- `tauri-app/src-tauri/` —— Rust (Tauri v2) 重构版（v1.20.x）
+目录说明：
 
-换设备 / 换 AI 接手时，请先完整阅读 [RUNBOOK.md](RUNBOOK.md) 和 [STATUS.md](STATUS.md) —— 这两份是唯一事实源，不要凭记忆或本地 AI 日志判断进度。
+- `main/` + `renderer/` —— Electron 版主进程与界面
+- `dianyou-site/` —— 官网 `https://diangame.online` 静态页面
+- `tauri-app/` —— Rust (Tauri v2) 重构版代码
+- `server/` —— 历史授权服务端，免费版不再依赖
+- `build/` —— 打包、发布与官网同步脚本；其中 `keygen.js`、`compile-bytecode.js` 等为商业版时期的历史遗留，免费版运行与构建均不需要私钥
 
-> 本软件不包含、不分发任何游戏 ROM、BIOS 或破解资源；模拟器版权归各自作者所有。购买前请确认你所在地区对模拟器的相关规定。
+免费版关键实现：`main/license.js` 中 `FREE_MODE = true` 使所有授权判定直接放行；`main/guard.js` 不再因文件改动锁定功能；`main/main.js` 移除了 IPC 授权拦截，并提供 `app:openSponsor` / `app:openRepo` 打开赞助页与源码仓库。
+
+换设备 / 换 AI 接手时，可阅读 [RUNBOOK.md](RUNBOOK.md) 和 [STATUS.md](STATUS.md)（含商业版时期的历史记录，仅供背景参考）。
+
+## 开源协议
+
+[MIT](LICENSE) —— 可自由使用、修改、分发与二次开发，欢迎提 Issue 和 PR。
+
+> 本软件不包含、不分发任何游戏 ROM、BIOS 或破解资源；模拟器版权归各自作者所有。使用前请确认你所在地区对模拟器的相关规定。

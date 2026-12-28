@@ -173,13 +173,19 @@ require('./main/main.jsc');
   const manifestPayload = Buffer.from(JSON.stringify({
     v: 1, at: new Date().toISOString(), files: manifestFiles
   }), 'utf8');
-  const privKey = crypto.createPrivateKey(fs.readFileSync(path.join(ROOT, 'keys', 'private.pem')));
-  const manifestSig = crypto.sign(null, manifestPayload, privKey);
-  fs.writeFileSync(path.join(TARGET, 'resources', 'integrity.json'), JSON.stringify({
-    p: manifestPayload.toString('base64'),
-    s: manifestSig.toString('base64')
-  }), 'utf8');
-  console.log(`  ${Object.keys(manifestFiles).length} 个文件已签名`);
+  // 开源版：私钥仅用于商业版历史完整性清单，缺省时跳过，不影响免费版打包
+  const privPath = path.join(ROOT, 'keys', 'private.pem');
+  if (fs.existsSync(privPath)) {
+    const privKey = crypto.createPrivateKey(fs.readFileSync(privPath));
+    const manifestSig = crypto.sign(null, manifestPayload, privKey);
+    fs.writeFileSync(path.join(TARGET, 'resources', 'integrity.json'), JSON.stringify({
+      p: manifestPayload.toString('base64'),
+      s: manifestSig.toString('base64')
+    }), 'utf8');
+    console.log(`  ${Object.keys(manifestFiles).length} 个文件已签名`);
+  } else {
+    console.log(`  开源版打包：跳过 integrity.json 签名（${Object.keys(manifestFiles).length} 个文件）`);
+  }
 
   // 5. 清理不必要的运行时文件
   for (const f of ['resources/default_app.asar']) {
@@ -192,19 +198,13 @@ require('./main/main.jsc');
 
 一站式游戏前端：把模拟器游戏与 PC 游戏收进一个界面，选中即玩。
 
-【账号与试用（重要）】
-· 首次启动必须注册一个邮箱账号（邮箱 + 密码），不注册无法进入软件。
-· 注册成功后自动获得 24 小时免费试用，不需要付款。
-· 24 小时到期后软件锁定，只有输入激活码才能继续使用。
-· 付款流程：软件锁定界面会显示本机「机器码」→ 把机器码、付款截图、注册邮箱
-  发到 whywsmzj@qq.com（也可以打开官网 dianyou 页面填表生成邮件）→
-  收到激活码后粘贴进软件，点「激活完整版」永久解锁。
-· 激活码与「机器码 + 注册邮箱」绑定，换电脑需要重新申请（把新机器码发到上面邮箱）。
-· 试用状态同时记在本机多个位置与注册表，重装、删 data 目录都不会重置试用时间；
-  把系统时间调回去也不会延长试用。
+【免费开源 · 自愿赞助】
+· 点游完全免费开源，无需注册账号、无需激活码、无试用期限、无功能限制。
+· 不赞助也能使用全部功能；如果觉得点游好用，欢迎在官网「赞助」区随意支持：
+  https://diangame.online/#sponsor
 
 【快速开始】
-1. 双击「点游.exe」启动，先注册账号（或用已有账号登录）。
+1. 双击「点游.exe」启动即可使用。
 2. 首次启动会自动扫描 设置 → 游戏库 中指定的游戏目录。
 3. 首页为三列面板：左边「继续游玩」大封面、中间「游戏库统计 + 最近加入 8 张封面」、
    右边「快捷入口」；下方是四张快速开始横卡 + 推荐封面墙。点平台进列表，选游戏回车即玩。

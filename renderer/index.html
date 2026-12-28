@@ -689,6 +689,14 @@
               <button class="btn ghost small" id="btnCheckUpdate">检查更新</button>
             </div>
             <div class="update-box" id="updateBox" hidden></div>
+            <div class="set-line">
+              <span>免费开源 · 自愿赞助</span>
+              <div style="display:flex;gap:8px">
+                <button class="btn ghost small" id="btnSponsor">赞助一下</button>
+                <button class="btn ghost small" id="btnOpenRepo">开源仓库</button>
+              </div>
+            </div>
+            <p style="margin:-4px 0 12px;font-size:11.5px;color:var(--muted)">无需注册、无需激活，不赞助也能使用全部功能；你的赞助是我继续更新的动力。</p>
             <h3>快捷键</h3>
             <div class="keys">
               <div><kbd>↑↓←→</kbd><span>选择</span></div>
@@ -825,71 +833,6 @@
 
     <div class="toast-wrap" id="toastWrap"></div>
   </div>
-
-  <!-- ================= 授权门禁 ================= -->
-  <div id="licGate" class="lic-gate" hidden>
-    <div class="lic-box">
-      <div class="lic-brand">点游 LittleGame</div>
-      <h2 id="licTitle">注册账号，开始 24 小时免费试用</h2>
-      <p class="lic-sub" id="licSub">注册后可免费试用 24 小时；购买完整版后输入激活码永久解锁。</p>
-
-      <!-- 文件校验失败：注册/激活都救不了，只能重装 -->
-      <div id="licTamper" class="lic-tamper" hidden>
-        <p class="lic-tamper-h">程序文件与发布时的签名清单不一致，可能被修改或被病毒改写。</p>
-        <ul class="lic-tamper-list">
-          <li>如果是你自己改过文件：从官网重新下载完整安装包，覆盖后即可恢复。</li>
-          <li>如果没改过：用杀毒软件全盘查一次，再重新下载。</li>
-          <li>游戏、存档都在 data 目录里，重装不会丢。</li>
-        </ul>
-        <div class="lic-mid-line" style="margin-top:10px">
-          <code id="licTamperMid">-</code>
-        </div>
-        <p class="lic-help">需要人工处理可把上面这行发到 whywsmzj@qq.com。</p>
-      </div>
-
-      <!-- 注册视图 -->
-      <div id="licRegView">
-        <input type="email" id="licEmail" class="lic-input" placeholder="邮箱账号（用于接收激活码）" autocomplete="off" />
-        <input type="password" id="licPass" class="lic-input" placeholder="设置密码（至少 6 位）" autocomplete="off" />
-        <button class="lic-btn" id="licRegBtn">注册并开始试用</button>
-        <p class="lic-err" id="licRegErr"></p>
-        <p class="lic-help" style="text-align:center;margin-top:10px">
-          已有账号？<a href="#" id="licToLogin" class="lic-link">用密码登录</a>
-        </p>
-      </div>
-
-      <!-- 登录视图 -->
-      <div id="licLoginView" hidden>
-        <input type="email" id="licLoginEmail" class="lic-input" placeholder="注册时用的邮箱" autocomplete="off" />
-        <input type="password" id="licLoginPass" class="lic-input" placeholder="密码" autocomplete="off" />
-        <button class="lic-btn" id="licLoginBtn">登录账号</button>
-        <p class="lic-err" id="licLoginErr"></p>
-        <p class="lic-help" style="text-align:center;margin-top:10px">
-          <a href="#" id="licToReg" class="lic-link">← 返回注册</a> · 登录只验证身份，试用结束仍需激活
-        </p>
-      </div>
-
-      <!-- 激活视图 -->
-      <div id="licActView" hidden>
-        <div class="lic-row">已注册：<b id="licEmailNow">-</b></div>
-        <div class="lic-row">剩余试用：<b id="licRemaining">-</b></div>
-        <div class="lic-machine">
-          <span>本机机器码（付款后发给作者换激活码）</span>
-          <div class="lic-mid-line">
-            <code id="licMid">-</code>
-            <button class="lic-mini" id="licMidCopy">复制</button>
-          </div>
-        </div>
-        <input type="text" id="licCode" class="lic-input" placeholder="兑换码 DY-XXXX-XXXX-XXXX（或旧版激活码）" autocomplete="off" />
-        <button class="lic-btn" id="licActBtn">激活完整版</button>
-        <p class="lic-err" id="licActErr"></p>
-        <p class="lic-help">买到兑换码后：先用购买邮箱登录账号，把兑换码粘到上面点激活——联网核销一次即可，之后断网也能正常用。换电脑时登录同一账号会自动恢复授权。<br />也可以微信/支付宝付款后，把机器码发到 whywsmzj@qq.com 换激活码。</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- 试用剩余时间角标 -->
-  <div id="licChip" class="lic-chip" hidden></div>
 
   <!-- 海报漫游（大厅静止 60 秒自动全屏轮播） -->
   <div id="screenSaver" class="ss" hidden>
