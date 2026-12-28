@@ -2,24 +2,16 @@
   "name": "littlegame",
   "productName": "点游",
   "version": "1.20.23",
-  "description": "点游 LittleGame - 一站式游戏前端，平台化启动你的全部游戏",
-  "author": "点游",
+  "description": "点游 LittleGame - 免费开源的一站式游戏前端（Tauri 版）",
   "license": "MIT",
-  "main": "main/main.js",
+  "private": true,
   "scripts": {
-    "start": "electron .",
-    "start:debug": "electron . --dev"
+    "build:frontend": "node build/build-tauri-frontend.js",
+    "build:frontend:debug": "node build/build-tauri-frontend.js --no-obf",
+    "build:share": "node build/make-share-tauri.js",
+    "test:smoke": "node test/tauri-smoke.js"
   },
   "devDependencies": {
-    "cos-nodejs-sdk-v5": "^3.0.0",
-    "electron": "^33.2.1",
-    "resedit": "^3.1.0"
-  },
-  "dependencies": {
-    "bytenode": "^2.1.0",
-    "iconv-lite": "^0.7.3",
-    "koffi": "^3.3.7",
-    "pinyin-pro": "^3.29.5",
-    "tweetnacl": "^1.0.3"
+    "javascript-obfuscator": "^4.1.1"
   }
 }

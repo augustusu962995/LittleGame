@@ -74,24 +74,33 @@
 
 ## 开发者
 
-```bash
-npm install
-npm start          # 启动 Electron 版（免费开源版）
-```
+**唯一发行版是 Tauri v2（Rust）**，Windows 上打包成单个 `点游.exe`。仓库中不存在 Electron 主进程、账号注册/登录、激活码签发、开码台后台与完整性锁定代码；启动无门禁、无联网校验，提供 `app_open_sponsor` / `app_open_repo` 打开赞助页与源码仓库。
 
 目录说明：
 
-- `main/` + `renderer/` —— Electron 版主进程与界面
+- `renderer/` —— **唯一前端源码**（HTML / CSS / JS），请勿直接改 `tauri-app/frontend/`，它是生成产物且已被 gitignore，每次构建会从 `renderer/` 重新生成并注入桥接层
+- `tauri-app/src-tauri/` —— Rust 主进程与全部原生命令（扫描、游戏宿主、更新、目录等）
+- `tauri-app/bridges/` —— 前端调用 Rust 的桥接层源文件
+- `build/` —— 前端生成、分享包制作、zip 打包、Release 发布与官网同步脚本
 - `dianyou-site/` —— 官网 `https://diangame.online` 静态页面
-- `tauri-app/` —— Rust (Tauri v2) 历史实验代码
-- `build/` —— 打包、发布与官网同步脚本
+- `data/` —— 官方游戏目录与封面素材（不含 ROM）
+- `docs/archive/` —— 商业版时期的历史文档与台账，仅供背景参考
 
-免费版关键实现：仓库中**不存在**账号注册/登录、激活码签发、开码台后台与完整性锁定代码；`main/main.js` 所有 IPC 直接放行，并提供 `app:openSponsor` / `app:openRepo` 打开赞助页与源码仓库。
+构建与发版：
 
-换设备 / 换 AI 接手时，可阅读 [RUNBOOK.md](RUNBOOK.md) 和 [STATUS.md](STATUS.md)（含商业版时期的历史记录，仅供背景参考）。
+```bash
+npm install                                    # 仅安装前端生成所需依赖
+npm run build:frontend                         # 从 renderer/ 生成并混淆 tauri-app/frontend/
+tauri-app\build_release.bat                    # cargo build --release
+node build/make-share-tauri.js 1.20.23         # 生成 build/share/点游/
+py build/zip-share.py 1.20.23 D:/dianyou-1.20.23-win64.zip
+npm run test:smoke                             # 冒烟测试：无门禁、空库扫描、启动入口
+```
+
+当前问题台账见 [BUGS.md](BUGS.md)；旧版 `STATUS.md` / `RUNBOOK.md` / `TAURI迁移方案.md` 已归档至 `docs/archive/`。
 
 ## 开源协议
 
-[MIT](LICENSE) —— 可自由使用、修改、分发与二次开发，欢迎提 Issue 和 PR。
+[MIT](LICENSE) —— 代码可自由使用、修改、分发与二次开发，欢迎提 Issue 和 PR。
 
-> 本软件不包含、不分发任何游戏 ROM、BIOS 或破解资源；模拟器版权归各自作者所有。使用前请确认你所在地区对模拟器的相关规定。
+> 本软件不包含、不分发任何游戏 ROM、BIOS 或破解资源；模拟器版权归各自作者所有。包内官方目录封面来自公开游戏资料库，仅作个人使用与索引展示，二次分发前请自行核对相应素材授权。使用前请确认你所在地区对模拟器的相关规定。

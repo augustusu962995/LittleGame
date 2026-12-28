@@ -6,12 +6,11 @@
  *   node build/build-tauri-frontend.js            # 复制 + 注入桥接 + 混淆
  *   node build/build-tauri-frontend.js --no-obf   # 只复制不混淆（调试用）
  *
- * 为什么不再手改 tauri-app/frontend：
- *   以前那份是手工从 renderer/ 拷过去再改的，两边一改就漂。
- *   现在 frontend 变成纯产物：每次从 renderer/ 重新生成，桥接文件来自 tauri-app/bridges。
+ * 单一真身：renderer/ 是唯一前端源码，tauri-app/frontend/ 是 gitignore 的生成产物，
+ * 严禁直接手改 frontend（下次生成会覆盖）。桥接文件来自 tauri-app/bridges。
  *
  * 混淆说明（中等强度）：
- *   - 字符串抽到数组并 base64 编码，源码里搜不到 "license"、"接码" 这类关键词；
+ *   - 字符串抽到数组并 base64 编码，降低源码可读性；
  *   - 控制流平坦化，逻辑分支被打散成状态机；
  *   - 标识符改成十六进制，读起来全是 _0x1a2b；
  *   - 不做 deadCodeInjection / selfDefending：体积翻倍、还可能触发误报，收益不成正比。

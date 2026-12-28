@@ -25,7 +25,8 @@ const THUMB_SOURCE = path.join(ROOT, 'data', 'covers_thumb');
 const OUT = path.join(__dirname, 'share', '点游');
 const EXE = path.join(ROOT, 'tauri-app', 'src-tauri', 'target', 'release', 'dianyou-tauri.exe');
 const MARK = '.dianyou-share';
-const version = (process.argv[2] || require(path.join(ROOT, 'package.json')).version).trim();
+const version = (process.argv[2] || JSON.parse(fs.readFileSync(
+  path.join(ROOT, 'tauri-app', 'src-tauri', 'tauri.conf.json'), 'utf8')).version).trim();
 
 function die(msg) { console.error('✖ ' + msg); process.exit(1); }
 function mb(n) { return (n / 1048576).toFixed(1) + ' MB'; }
