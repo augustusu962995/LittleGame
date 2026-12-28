@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; img-src 'self' dyimg: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:;" />
+        content="default-src 'self'; img-src 'self' dyimg: data: https://cdn.cloudflare.steamstatic.com https://shared.cloudflare.steamstatic.com; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:;" />
   <title>点游 · LittleGame</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="glass.css" />
@@ -149,9 +149,38 @@
       <section class="home" id="home">
         <div class="empty home-empty" id="homeEmpty" hidden>
           <div class="empty-mark">点</div>
-          <p class="empty-title">还没有游戏</p>
-          <p class="empty-sub">把游戏放进 <code>GAME/平台名</code> 目录，然后点下面的按钮</p>
-          <button class="btn primary" id="homeScan">立即扫描</button>
+          <p class="empty-title">欢迎来到点游 · 三步开始玩</p>
+          <p class="empty-sub">点游免费开源，不附带游戏文件；把你的 ROM 放进来，扫一次就能玩。</p>
+          <div class="onboard-steps">
+            <div class="onboard-step">
+              <span class="os-num">1</span>
+              <div class="os-body">
+                <b>把 ROM 放进 GAME 文件夹</b>
+                <p>已按平台分好目录，例如 <code>GAME\FC\</code>、<code>GAME\GBA\</code>、<code>GAME\JIEJI\</code>。</p>
+                <button class="btn ghost small" id="homeOpenGame">打开 GAME 文件夹</button>
+              </div>
+            </div>
+            <div class="onboard-step">
+              <span class="os-num">2</span>
+              <div class="os-body">
+                <b>点「立即扫描」识别游戏</b>
+                <p>自动识别平台与名称，并联网补封面；不联网也能正常显示。</p>
+                <button class="btn primary small" id="homeScan">立即扫描</button>
+              </div>
+            </div>
+            <div class="onboard-step">
+              <span class="os-num">3</span>
+              <div class="os-body">
+                <b>放好模拟器并检测</b>
+                <p>把 RetroArch / DuckStation / Ryujinx 等模拟器文件夹放在点游目录，然后重新检测。</p>
+                <button class="btn ghost small" id="homeDetectEmu">重新检测模拟器</button>
+              </div>
+            </div>
+          </div>
+          <p class="onboard-foot">
+            官方目录里的 PC / Switch 条目仅供浏览和跳转商店，不是可玩游戏。
+            <a href="#" id="homeSkip">先逛逛官方目录 →</a>
+          </p>
         </div>
 
         <!-- v1.8 首页：顶部标题条 + 三列主卡片 + 底部横排 -->

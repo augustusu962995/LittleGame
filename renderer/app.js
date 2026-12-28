@@ -914,7 +914,9 @@ function handleHomeAction(act, ds) {
 }
 
 function renderHome() {
-  const hasGames = state.games.length > 0;
+  // 只有新装包显式写了 onboarded:false 才显示首启引导；老用户无此字段，行为不变
+  const needOnboard = state.settings && state.settings.onboarded === false;
+  const hasGames = needOnboard ? false : state.games.length > 0;
   $('homeEmpty').hidden = hasGames;
   $('homeDash').hidden = !hasGames;
   ['blockRecent', 'blockFav', 'blockPlatforms'].forEach((id) => { $(id).hidden = true; });
@@ -2853,17 +2855,40 @@ function bindUi() {
   $('settingsOverlay').addEventListener('click', (e) => { if (e.target.id === 'settingsOverlay') closeSettings(); });
 
   // 扫描
+  const finishOnboard = async () => {
+    if (state.settings && state.settings.onboarded === false) {
+      await saveSettings({ onboarded: true });
+      if (state.view === 'home') renderHome();
+    }
+  };
   const doScan = async () => {
     if (state.busy) return;
     setStatus('正在扫描游戏目录…', 'busy');
     const r = await api.library.scan();
-    if (!r.ok) { setStatus('扫描失败：' + r.error, 'error'); toast('扫描失败：' + r.error, 'err'); }
+    if (!r.ok) { setStatus('扫描失败：' + r.error, 'error'); toast('扫描失败：' + r.error, 'err'); return; }
+    await finishOnboard();
   };
   const btnScanEl = $('btnScan');
   if (btnScanEl) btnScanEl.addEventListener('click', doScan);
   $('homeScan').addEventListener('click', doScan);
   $('emptyScan').addEventListener('click', doScan);
   $('rescanBtn').addEventListener('click', doScan);
+
+  if ($('homeOpenGame')) $('homeOpenGame').addEventListener('click', async () => {
+    const r = await api.app.openPath('game');
+    if (!r || !r.ok) toast('没找到 GAME 文件夹，请检查安装目录', 'err');
+  });
+  if ($('homeDetectEmu')) $('homeDetectEmu').addEventListener('click', async () => {
+    const r = await api.emulators.refresh();
+    const n = Object.keys(r.detected || {}).length;
+    toast(n ? `已检测到 ${n} 个模拟器` : '还没找到模拟器，把模拟器文件夹放到点游目录再试', n ? 'ok' : 'warn');
+    await finishOnboard();
+  });
+  if ($('homeSkip')) $('homeSkip').addEventListener('click', async (e) => {
+    e.preventDefault();
+    await finishOnboard();
+    switchView('all', 'all');
+  });
 
   // 设置内交互
   $('settingsTabs').addEventListener('click', (e) => {

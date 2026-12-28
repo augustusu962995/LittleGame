@@ -5,11 +5,12 @@
  *
  *   node build/make-share-tauri.js [版本号]
  *
- * 与 Electron 版 make-share.js 的区别：
- * - 程序只有一个 exe（前端已经编译进二进制），不再需要 resources/app 那一堆文件
- * - data/ 只带官方目录 + 目录封面的缩略图，绝不带个人游戏库 / 设置 / 截图
- * - 缩略图在这里现生成（Python + Pillow），因为发布包里没有 covers_thumb 的话
- *   首屏 297 个目录条目会全部退化成程序化封面
+ * 瘦身版（v1.20.25 起）：
+ * - 程序只有一个 exe（前端已经编译进二进制）
+ * - data/ 只带 catalog.json（38KB）与干净设置，绝不带个人游戏库 / 设置 / 截图
+ * - 不再打包 81MB 本地封面与 3.4MB 缩略图：官方目录 Steam 条目按需直连 Steam 官方 CDN，
+ *   用户自己的 ROM 由联网补封面机制按需下载；离线时自动退化为程序化封面
+ * - 首次启动显式标记 onboarded:false，前端显示三步引导
  */
 
 const fs = require('fs');
@@ -18,10 +19,6 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 // 官方目录数据取仓库内 data/（受 git 管理、最稳妥）；D:/点游 正式版目录在部分机器上不存在。
 const RELEASE = ROOT;
-// 现成的封面缩略图：优先从正式版目录复用（这些机器通常没装 Pillow，无法现生成）。
-// 旧路径 D:/新建文件夹/点游-Tauri 已被清理，改指向现行正式版 D:/点游。
-// 缩略图就用仓库内 data/covers_thumb（受 git 管理，含从老版找回的全部缩略图）。
-const THUMB_SOURCE = path.join(ROOT, 'data', 'covers_thumb');
 const OUT = path.join(__dirname, 'share', '点游');
 const EXE = path.join(ROOT, 'tauri-app', 'src-tauri', 'target', 'release', 'dianyou-tauri.exe');
 const MARK = '.dianyou-share';
@@ -81,47 +78,12 @@ fs.copyFileSync(catalogSrc, path.join(dataDir, 'catalog.json'));
 
 const catalog = JSON.parse(fs.readFileSync(catalogSrc, 'utf8'));
 
-// 递归复制整个目录（含子目录），返回复制的文件数与字节数。
-// 注意：脚本上方已有一个 copyTree(单文件/目录通用)，这里另起名避免覆盖。
-function copyDirAll(srcDir, destDir) {
-  let files = 0, bytes = 0;
-  if (!fs.existsSync(srcDir)) return { files, bytes };
-  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
-    const src = path.join(srcDir, entry.name);
-    const dest = path.join(destDir, entry.name);
-    if (entry.isDirectory()) {
-      const r = copyDirAll(src, dest);
-      files += r.files; bytes += r.bytes;
-    } else if (entry.isFile()) {
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.copyFileSync(src, dest);
-      files += 1; bytes += fs.statSync(dest).size;
-    }
-  }
-  return { files, bytes };
-}
-
-// 2. 全量封面：把仓库 data/covers 整个复制进包。
-//    除官方目录引用的封面外，还含从 Electron 老版找回的历史封面
-//    （用户把老 data 搬过来 / 命中同名游戏时可直接离线识别，不必联网）。
-const coversSrc = path.join(RELEASE, 'data', 'covers');
-const coverStat = copyDirAll(coversSrc, path.join(dataDir, 'covers'));
-let coverBytes = coverStat.bytes;
-let coverFiles = coverStat.files;
-// 统计目录引用命中情况（仅提示，不影响全量复制）
-let refHit = 0, refMiss = 0;
-for (const item of [...(catalog.steam || []), ...(catalog.switch || [])]) {
-  const rel = String(item.cover || '').replace(/\\/g, '/');
-  if (!rel) continue;
-  if (fs.existsSync(path.join(RELEASE, 'data', 'covers', rel))) refHit++; else refMiss++;
-}
-console.log(`  全量封面 ${coverFiles} 张（${mb(coverBytes)}）；官方目录引用命中 ${refHit}，缺失 ${refMiss}`);
-
-// 3. 缩略图：整体复制仓库 data/covers_thumb（含找回的全部缩略图）。
-//    首屏只加载缩略图，几十 KB → 几 KB，全量带上不影响体验。
-const thumbDir = path.join(dataDir, 'covers_thumb');
-const thumbStat = copyDirAll(THUMB_SOURCE, thumbDir);
-console.log(`  缩略图 ${thumbStat.files} 张（${mb(thumbStat.bytes)}），来源 ${THUMB_SOURCE}`);
+// 2. 封面目录留空：不打包任何第三方封面图（体积与版权双重减负）。
+//    官方目录 Steam 条目运行时直连 Steam 官方 CDN；自己的 ROM 由联网补封面按需下载。
+//    老用户把旧版 data/covers 搬过来时仍能直接认领，代码完全兼容。
+fs.mkdirSync(path.join(dataDir, 'covers'), { recursive: true });
+fs.mkdirSync(path.join(dataDir, 'covers_thumb'), { recursive: true });
+console.log(`  封面改为按需加载：0 张随包（官方目录 ${(catalog.steam || []).length} PC + ${(catalog.switch || []).length} Switch）`);
 
 // 4. 干净设置：清空个人路径，首次启动是窗口模式
 const settings = {
@@ -151,7 +113,8 @@ const settings = {
   catalogEnabled: true,
   gamepadNav: true,
   gameHints: true,
-  libraryLayout: 'hall'
+  libraryLayout: 'hall',
+  onboarded: false
 };
 fs.writeFileSync(path.join(dataDir, 'settings.json'), JSON.stringify(settings, null, 2), 'utf8');
 
@@ -164,9 +127,11 @@ fs.writeFileSync(path.join(OUT, '首次使用.txt'), `点游 LittleGame v${versi
           不要只把 exe 拖出来，resources / assets / data 必须和 exe 放在同一层。
 
 【第一次打开看到什么】
-· 首页是「官方游戏目录」里的 ${(catalog.steam || []).length} 款 PC 与 ${(catalog.switch || []).length} 款 Switch 条目，
-  只有名称、资料和官方封面，不含任何游戏文件。点 PC 条目会打开 Steam 官方商店页。
-· 想玩自己的游戏，按下面两步添加。
+· 首页是三步引导：放 ROM → 立即扫描 → 检测模拟器，照着点就行。
+· 官方游戏目录里的 ${(catalog.steam || []).length} 款 PC 与 ${(catalog.switch || []).length} 款 Switch 条目
+  只有名称与资料，仅供浏览；点 PC 条目会打开 Steam 官方商店页，不含任何游戏文件。
+· 为了减小体积，本包不附带封面图片：目录封面按需从 Steam 官方加载，
+  你自己的游戏在扫描后自动联网补封面；离线时使用程序化封面，不影响启动游戏。
 
 【添加游戏】最省事的办法（已帮你建好目录）
 1. 本包里有一个 GAME 文件夹，里面按平台分好了空目录：
@@ -181,7 +146,7 @@ fs.writeFileSync(path.join(OUT, '首次使用.txt'), `点游 LittleGame v${versi
    · 包里的 GAME 目录是默认扫描位置，不用手动添加就能识别。
    · 只有 ROM 文件名规则的平台才认，放错目录不会识别。
    · 每加进一个新游戏，程序会自动联网搜一次它的封面，找到就自动填上，不用你手动找；
-     包里也自带大量官方封面，能对上的直接离线显示。
+     离线时先以程序化封面显示，联网后可随时点「补封面」。
    · 想用别处的文件（例如 D:\\我的游戏），到 设置 → 游戏库 → 添加游戏目录 选中它即可。
 
 【添加电脑游戏（不用整理目录）】
@@ -219,7 +184,8 @@ fs.writeFileSync(path.join(OUT, '发给朋友的话.txt'), `点游 LittleGame（
 解压到一个文件夹，双击「点游.exe」就能打开，不用安装。
 注意：exe 要和 GAME、data、resources 保持同一层，别只把 exe 拖出来。
 
-第一次打开只有官方游戏目录（PC + Switch 的名称和封面，不含游戏文件）。
+第一次打开是三步引导：放 ROM → 立即扫描 → 检测模拟器，照着点就能开始玩。
+官方目录条目仅供浏览，不含游戏文件；封面按需联网加载，不占包体。
 想玩自己的游戏，两步搞定：
 1. 把 ROM 丢进包里现成的 GAME 文件夹，例如：
      GAME\\FC\\xxx.nes      GAME\\GBA\\xxx.gba
@@ -244,5 +210,5 @@ const walk = (dir) => {
 walk(OUT);
 console.log(`分享目录：${OUT}`);
 console.log(`  目录条目 ${(catalog.steam || []).length} PC + ${(catalog.switch || []).length} Switch`);
-console.log(`  封面 ${coverFiles} 张 / ${mb(coverBytes)}`);
+console.log(`  封面 0 张（按需联网加载）`);
 console.log(`  合计 ${mb(bytes)}`);

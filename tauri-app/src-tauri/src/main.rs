@@ -424,7 +424,7 @@ const SETTINGS_ALLOW: &[&str] = &[
     "platformArgs", "accent", "backdropBlur", "startFullscreen", "soundEnabled", "sfxVolume",
     "launchMode", "livingRoom", "gamepadDeadzone", "metadataAuto", "catalogEnabled",
     "gamepadNav", "gameHints", "libraryLayout", "padHomeExit", "hanhua",
-    "padLayout", "padConfirm", "extraGames", "localFolders", "importSteam",
+    "padLayout", "padConfirm", "extraGames", "localFolders", "importSteam", "onboarded",
 ];
 
 #[tauri::command]

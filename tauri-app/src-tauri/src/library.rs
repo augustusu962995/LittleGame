@@ -53,6 +53,18 @@ pub fn cover_url(dir: &Path, g: &Value) -> Option<String> {
         let p = PathBuf::from(lc);
         if let Some(u) = data_url(&p, lc) { return Some(u); }
     }
+    // 瘦身包不带 81MB 本地封面：官方目录的 Steam 条目按需直连 Steam 官方静态 CDN。
+    // 只限 catalog 来源且 appid 为纯数字的条目，绝不误配用户自己的 ROM 封面。
+    if g.get("sourceKey").and_then(|v| v.as_str()) == Some("catalog") {
+        if let Some(appid) = g.get("appid").and_then(|v| v.as_str()) {
+            if !appid.is_empty() && appid.chars().all(|c| c.is_ascii_digit()) {
+                return Some(format!(
+                    "https://cdn.cloudflare.steamstatic.com/steam/apps/{}/header.jpg",
+                    appid
+                ));
+            }
+        }
+    }
     None
 }
 
@@ -428,7 +440,9 @@ pub fn app_open_path(app: &tauri::AppHandle, which: &str) -> Value {
         "data" => Some(dir.to_string_lossy().to_string()),
         "game" => settings
             .get("gameRoots").and_then(|v| v.as_array())
-            .and_then(|a| a.first()).and_then(|v| v.as_str()).map(String::from),
+            .and_then(|a| a.first()).and_then(|v| v.as_str()).map(String::from)
+            // 新包 gameRoots 为空：回退到 exe 同层的 GAME/，让首启引导的「打开 GAME 文件夹」始终可用
+            .or_else(|| dir.parent().map(|p| p.join("GAME").to_string_lossy().to_string())),
         "downloads" => std::env::var("USERPROFILE").ok().map(|h| format!("{}\\Downloads", h)),
         "cover" => Some(dir.join("covers").to_string_lossy().to_string()),
         _ => None,

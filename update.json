@@ -1,15 +1,15 @@
 {
-  "version": "1.20.24",
+  "version": "1.20.25",
   "date": "2026-12-28",
   "notes": [
-    "修复发布包缺少 GAME/ 平台空目录的问题：解压后直接把 ROM 丢进对应平台即可，与「首次使用.txt」说明一致",
-    "清理为 Tauri 单一发行版：移除 Electron 主进程、历史发版脚本与旧测试，新增 Tauri 冒烟测试",
-    "开源仓库已重写历史，彻底移除商业版开码台与授权源码；免费开源、无需注册、无需激活"
+    "发布包瘦身：移除随包的 81MB 第三方封面图，压缩包从 87MB 降到 5.1MB；官方目录 Steam 封面按需加载，自己的游戏联网自动补封面",
+    "全新首启三步引导：放 ROM → 立即扫描 → 检测模拟器，明确区分可玩游戏与官方目录条目",
+    "开源版前端默认不混淆，并清掉商业版遗留的未使用 Rust 依赖"
   ],
-  "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.24/dianyou-1.20.24-win64.zip",
-  "size": 90978463,
+  "url": "https://gitee.com/one1eno/dianyou/releases/download/v1.20.25/dianyou-1.20.25-win64.zip",
+  "size": 5386579,
   "page": "https://gitee.com/one1eno/dianyou/releases",
-  "name": "dianyou-1.20.24-win64.zip",
-  "sha256": "ccef7fbfcefd8534b2f3f6e6d55ba7237a51bc1de00400163af8ab56a517284e",
+  "name": "dianyou-1.20.25-win64.zip",
+  "sha256": "a593c05da163aba0e291ecbd09e998ca4b9925ef117ffa6fd383e0d856bd78e1",
   "parts": []
 }

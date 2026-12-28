@@ -3,17 +3,14 @@
 /**
  * 生成 Tauri 版前端（tauri-app/frontend）
  *
- *   node build/build-tauri-frontend.js            # 复制 + 注入桥接 + 混淆
- *   node build/build-tauri-frontend.js --no-obf   # 只复制不混淆（调试用）
+ *   node build/build-tauri-frontend.js            # 复制 + 注入桥接（默认不混淆）
+ *   node build/build-tauri-frontend.js --obf      # 可选混淆（需安装 javascript-obfuscator）
  *
  * 单一真身：renderer/ 是唯一前端源码，tauri-app/frontend/ 是 gitignore 的生成产物，
  * 严禁直接手改 frontend（下次生成会覆盖）。桥接文件来自 tauri-app/bridges。
  *
- * 混淆说明（中等强度）：
- *   - 字符串抽到数组并 base64 编码，降低源码可读性；
- *   - 控制流平坦化，逻辑分支被打散成状态机；
- *   - 标识符改成十六进制，读起来全是 _0x1a2b；
- *   - 不做 deadCodeInjection / selfDefending：体积翻倍、还可能触发误报，收益不成正比。
+ * 开源版默认不混淆：源码已在仓库公开，混淆只会让构建多一个 npm 依赖、
+ * 增大体积、也不利于用户排查问题。
  */
 
 const fs = require('fs');
@@ -23,7 +20,7 @@ const ROOT = path.join(__dirname, '..');
 const SRC = path.join(ROOT, 'renderer');
 const BRIDGES = path.join(ROOT, 'tauri-app', 'bridges');
 const OUT = path.join(ROOT, 'tauri-app', 'frontend');
-const NO_OBF = process.argv.includes('--no-obf');
+const DO_OBF = process.argv.includes('--obf');
 
 const COPY = [
   'index.html', 'app.js', 'styles.css', 'glass.css',
@@ -78,13 +75,15 @@ function main() {
   fs.writeFileSync(path.join(OUT, 'cheats.html'), cheat);
   console.log('▶ 已注入桥接与 CSP 调整');
 
-  if (NO_OBF) {
-    console.log('✔ 完成（未混淆）');
+  if (!DO_OBF) {
+    console.log('✔ 完成（开源版默认不混淆）');
     return;
   }
 
-  // 5) 混淆
-  const JavaScriptObfuscator = require('javascript-obfuscator');
+  // 5) 可选混淆
+  let JavaScriptObfuscator;
+  try { JavaScriptObfuscator = require('javascript-obfuscator'); }
+  catch { console.warn('! 未安装 javascript-obfuscator，跳过混淆'); return; }
   const OPTIONS = {
     compact: true,
     controlFlowFlattening: true,
